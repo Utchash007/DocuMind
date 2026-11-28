@@ -3,13 +3,13 @@
 Source contract: ``plan.md`` sections 3.1-3.3 and
 ``project_db_auth_rag_flow_v2.md`` section 2.7, plus the operational
 ``processing_jobs`` table.  The Alembic migration
-``migrations/versions/a1v2init0001_v2_initial_schema.py`` is the executable
-mirror of this file; keep the two in lockstep (``Backend/tests/
-test_database.py`` asserts the table/column/index/constraint inventory).
+history in ``migrations/versions/`` is the executable mirror of this file.
+The notes revision adds project-owned, editable Markdown and citation snapshots.
+Keep constraints, defaults and indexes aligned with that history.
 
 Ownership flow (enforced by application code, not by DB alone):
 
-    document/conversation -> project -> users.id
+    document/conversation/note -> project -> users.id
 
 ``processing_jobs`` snapshot columns (``owner_user_id``, ``project_id``,
 ``target_document_id``) intentionally carry *no* foreign key.  They are
@@ -190,6 +190,9 @@ class Project(Base):
     )
     conversations: Mapped[list["Conversation"]] = relationship(
         back_populates="project", cascade="all, delete-orphan"
+    )
+    notes: Mapped[list["Note"]] = relationship(
+        back_populates="project", cascade="all, delete-orphan", passive_deletes=True
     )
 
 
@@ -597,6 +600,33 @@ class ProcessingJob(Base):
     document: Mapped[Document | None] = relationship(back_populates="jobs")
 
 
+class Note(Base):
+    """Editable project note; a saved answer keeps its own text and evidence."""
+
+    __tablename__ = "notes"
+
+    id: Mapped[UUID] = uuid_pk()
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    source_message_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("messages.id", ondelete="SET NULL"), unique=True
+    )
+    title: Mapped[str] = mapped_column(String(120))
+    text: Mapped[str] = mapped_column(Text)
+    citations: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list, server_default="[]")
+    created_at: Mapped[datetime] = created_at_col()
+    updated_at: Mapped[datetime] = updated_at_col()
+    revision: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+
+    project: Mapped[Project] = relationship(back_populates="notes")
+    __table_args__ = (
+        CheckConstraint("btrim(title) <> ''", name="title_nonempty"),
+        CheckConstraint("btrim(text) <> ''", name="text_nonempty"),
+        CheckConstraint("jsonb_typeof(citations) = 'array'", name="citations_is_array"),
+        CheckConstraint("revision >= 1", name="revision_positive"),
+        Index("ix_notes_project_activity", project_id, updated_at.desc(), id.desc()),
+    )
+
+
 __all__ = [
     "Conversation",
     "DOCUMENT_STATUSES",
@@ -609,6 +639,7 @@ __all__ = [
     "JOB_TERMINAL_STATUSES",
     "MESSAGE_ROLES",
     "Message",
+    "Note",
     "ProcessingJob",
     "Project",
     "User",

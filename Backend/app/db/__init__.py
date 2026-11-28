@@ -2,7 +2,7 @@
 
 Import surface for consumers::
 
-    from app.db import Base, User, Project, Document, Conversation, Message, ProcessingJob
+    from app.db import Base, User, Project, Document, Conversation, Message, Note, ProcessingJob
     from app.db.session import get_db, request_transaction, worker_transaction
     from app.db.queries import get_owned_project, next_message_position
 
@@ -15,6 +15,7 @@ from app.db.models import (
     Conversation,
     Document,
     Message,
+    Note,
     ProcessingJob,
     Project,
     User,
@@ -27,6 +28,7 @@ __all__ = [
     "Conversation",
     "Document",
     "Message",
+    "Note",
     "ProcessingJob",
     "Project",
     "User",

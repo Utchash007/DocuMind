@@ -35,6 +35,7 @@ from app.schemas.messages import (
     MessageRetryRequest,
     TurnResponse,
 )
+from app.schemas.notes import BrowserNote, Note, NoteEdit, NoteRevision, SavedAnswer, WrittenNote
 from app.schemas.projects import (
     Project,
     ProjectCreateRequest,
@@ -47,6 +48,7 @@ __all__ = [
     "ApiError",
     "ApplicationUser",
     "AuthenticatedUser",
+    "BrowserNote",
     "Citation",
     "Conversation",
     "ConversationCreateRequest",
@@ -67,6 +69,9 @@ __all__ = [
     "MessageCreateRequest",
     "MessageRetryRequest",
     "MessageRole",
+    "Note",
+    "NoteEdit",
+    "NoteRevision",
     "PaginatedResponse",
     "ProcessingJob",
     "ProfileUpdateRequest",
@@ -74,8 +79,10 @@ __all__ = [
     "ProjectCreateRequest",
     "ProjectDeleteAccepted",
     "ProjectUpdateRequest",
+    "SavedAnswer",
     "TurnResponse",
     "UploadAcceptance",
+    "WrittenNote",
     "decode_cursor",
     "encode_cursor",
 ]
