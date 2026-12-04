@@ -1,6 +1,6 @@
 # Backend Python reference
 
-**53 Python files · 388 explicitly defined functions and methods.** This reference mirrors `Backend/` and describes the current implementation, including private helpers, nested functions, properties, protocol declarations, package initializers, and both migration files.
+**57 Python files · 404 explicitly defined functions and methods.** This reference mirrors `Backend/`, including private helpers, nested functions, properties, protocol declarations, package initializers, and Alembic revisions.
 
 For example, `Backend/app/rag/generation.py` is documented in [app/rag/generation.md](app/rag/generation.md).
 
@@ -12,7 +12,7 @@ Each page explains the module's role, its classes/data, and each function's argu
 2. A numbered copy of its source, linked to the corresponding Python file.
 3. A **line-by-line execution table** covering every nonblank source line: expressions, arguments, conditions, loops, SQL/provider calls, returns, exceptions, and cleanup. Blank lines are visual separators; docstrings/comments are identified as descriptive rather than executable.
 
-Line numbers refer to the source as reviewed on **2026-11-11**. Update the matching page when a Python implementation changes. Function overviews explain application intent; walkthroughs explain how the actual statements implement it. A class with only declared fields uses inherited or generated initialization, rather than an undocumented local constructor. `Protocol` methods ending in `...` specify adapter contracts and do not implement their operations. Anonymous lambdas/comprehensions are explained at their containing statement; named nested functions also have their own entries.
+Line numbers refer to the source linked from each page. Update the matching page when a Python implementation changes. Function overviews explain application intent; walkthroughs explain how the actual statements implement it. A class with only declared fields uses inherited or generated initialization, rather than an undocumented local constructor. `Protocol` methods ending in `...` specify adapter contracts and do not implement their operations. Anonymous lambdas/comprehensions are explained at their containing statement; named nested functions also have their own entries.
 
 ## Architecture and suggested reading order
 
@@ -22,10 +22,11 @@ Line numbers refer to the source as reviewed on **2026-11-11**. Update the match
 | Authentication | [principal](app/auth/principal.md), [user repository](app/repositories/users.md) | Verify Appwrite JWTs and resolve internal account identity/onboarding |
 | Data/contracts | [models](app/db/models.md), [session](app/db/session.md), [common DTOs](app/schemas/common.md), [service protocols](app/schemas/services.md) | PostgreSQL tables, short transactions, camelCase responses, provider boundaries |
 | HTTP/resources | [projects](app/api/projects.md), [documents](app/api/documents.md), [conversations](app/api/conversations.md), [messages](app/api/messages.md) | Owned input validation, response conversion, and transaction orchestration |
+| Saved notes | [routes](app/api/notes.md), [repository](app/repositories/notes.md), [DTOs](app/schemas/notes.md) | Account/project lists, assistant-answer snapshots, per-browser transfer, revision-checked edits/deletes |
 | Private PDFs | [storage](app/services/storage.md), [PDF extraction](app/rag/pdf.md) | Private file permissions/ranges, complete bounded parsing and page-local chunks |
 | Durable processing | [queue](app/jobs/queue.md), [processor](app/workers/processor.md), [reconciler](app/jobs/reconcile.md), [worker CLI](app/workers/pdf_worker.md) | Claims, leases, attempts, progress, publication, recovery, and cleanup |
 | Answers/evidence | [retrieval](app/rag/retrieval.md), [text scoring](app/rag/text.md), [generation](app/rag/generation.md), [citations](app/rag/citations.md) | Exact authorized-pair hybrid retrieval, structured Groq answers, matched evidence |
-| Schema deployment | [Alembic environment](migrations/env.md), [initial revision](migrations/versions/a1v2init0001_v2_initial_schema.md) | Migration configuration and six-table upgrade/downgrade |
+| Schema deployment | [Alembic environment](migrations/env.md), [initial revision](migrations/versions/a1v2init0001_v2_initial_schema.md), [notes revision](migrations/versions/a2v2notes002_project_notes.md) | Migration configuration, six initial tables, and the project-owned notes table |
 
 ### Sign-in and request ownership
 
@@ -50,7 +51,9 @@ Next.js owns email-code/session handling. It sends a session-minted Appwrite JWT
 
 ### Deletion and recovery
 
-Resource deletion tombstones rows immediately and queues private-file/index cleanup. Queue snapshots preserve cleanup references; the worker removes known versions and storage objects. Recovery passes inspect abandoned uploads, expire leases, cancel processing for deleted documents, and sweep eligible stale index namespaces after rechecking the active pointer. Provider cleanup and SQL state changes occur in separate operations.
+Project and document deletion tombstones rows immediately and queues private-file/index cleanup. Queue snapshots preserve cleanup references; the worker removes known versions and storage objects. Recovery passes inspect abandoned uploads, expire leases, cancel processing for deleted documents, and sweep eligible stale index namespaces after rechecking the active pointer. Provider cleanup and SQL state changes occur in separate operations.
+
+A project tombstone also hides its notes; hard-deleting the project cascades to them. Deleting a source conversation clears the note’s message link and preserves its editable text and citation snapshot. Deleting a note directly checks the caller’s revision and removes only the note.
 
 ## Implementation details to notice
 
@@ -84,9 +87,9 @@ Use the existing backend virtual environment. Run from `Backend/`, in separate t
 | `GROQ_API_KEY` | Structured answer generation |
 | `DOCUMIND_ALLOW_MOCK_EMBEDDINGS` | Explicit deterministic-vector development mode |
 | `DOCUMIND_WORKER_*` | Worker identity, concurrency, polling, leases, limits, timeout, backoff, and recovery timing; see [the worker](app/workers/pdf_worker.md) |
-| `CORS_ORIGINS` | Explicit allowed frontend origins |
+| `CORS_FROM_FRONTEND`, optional `CORS_FROM_FRONTEND_REGEX` | Exact allowed browser origins for a separately hosted frontend, plus an optional pattern for dynamic hosts such as Vercel previews; legacy `CORS_ORIGINS` / `CORS_ORIGIN_REGEX` remain fallbacks |
 
-API/worker [environment loading](app/config.md) preserves existing shell values and excludes `TEST_DATABASE_URL`. The retained database-target helper and Alembic test-mode branch are configuration utilities; the project test runners and fixtures were removed. See [setup](../../README.md), [API contracts](../v2-contracts.md), and [current verification/history](../acceptance-matrix.md#current-integration-status).
+API/worker [environment loading](app/config.md) preserves existing shell values and excludes `TEST_DATABASE_URL`. The retained database-target helper and Alembic test-mode branch are configuration utilities; the project test runners and fixtures were removed. See [setup](../getting-started.md), [API contracts](../v2-contracts.md), and [development and verification](../../README.md#development-and-verification).
 
 ## Complete mirrored file index
 
@@ -98,6 +101,7 @@ Counts include explicitly defined methods, property getters, nested functions, a
 | [app/api/conversations.py](app/api/conversations.md) | 8 |
 | [app/api/documents.py](app/api/documents.md) | 13 |
 | [app/api/messages.py](app/api/messages.md) | 9 |
+| [app/api/notes.py](app/api/notes.md) | 6 |
 | [app/api/projects.py](app/api/projects.md) | 9 |
 | [app/api/users.py](app/api/users.md) | 2 |
 | [app/auth/__init__.py](app/auth/__init__.md) | 2 |
@@ -129,6 +133,7 @@ Counts include explicitly defined methods, property getters, nested functions, a
 | [app/repositories/conversations.py](app/repositories/conversations.md) | 11 |
 | [app/repositories/documents.py](app/repositories/documents.md) | 24 |
 | [app/repositories/messages.py](app/repositories/messages.md) | 24 |
+| [app/repositories/notes.py](app/repositories/notes.md) | 8 |
 | [app/repositories/projects.py](app/repositories/projects.md) | 12 |
 | [app/repositories/users.py](app/repositories/users.md) | 7 |
 | [app/schemas/__init__.py](app/schemas/__init__.md) | 0 |
@@ -137,6 +142,7 @@ Counts include explicitly defined methods, property getters, nested functions, a
 | [app/schemas/documents.py](app/schemas/documents.md) | 0 |
 | [app/schemas/jobs.py](app/schemas/jobs.md) | 1 |
 | [app/schemas/messages.py](app/schemas/messages.md) | 1 |
+| [app/schemas/notes.py](app/schemas/notes.md) | 0 |
 | [app/schemas/projects.py](app/schemas/projects.md) | 6 |
 | [app/schemas/services.py](app/schemas/services.md) | 20 |
 | [app/schemas/users.py](app/schemas/users.md) | 3 |
@@ -147,3 +153,4 @@ Counts include explicitly defined methods, property getters, nested functions, a
 | [app/workers/processor.py](app/workers/processor.md) | 19 |
 | [migrations/env.py](migrations/env.md) | 4 |
 | [migrations/versions/a1v2init0001_v2_initial_schema.py](migrations/versions/a1v2init0001_v2_initial_schema.md) | 2 |
+| [migrations/versions/a2v2notes002_project_notes.py](migrations/versions/a2v2notes002_project_notes.md) | 2 |

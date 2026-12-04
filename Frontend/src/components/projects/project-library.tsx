@@ -84,7 +84,7 @@ export function ProjectLibrary() {
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <span>{loading ? "Loading projects..." : `${projects.length} ${projects.length === 1 ? "project" : "projects"}`}</span>
             <span aria-hidden="true" className="size-0.5 rounded-full bg-muted-foreground/60" />
-            <Tooltip><TooltipTrigger asChild><span tabIndex={0} className="flex items-center gap-1.5 rounded-sm"><HardDrive className="size-3" />Your account</span></TooltipTrigger><TooltipContent>Projects and conversations are saved on the server. Notes and drafts stay on this device for your account.</TooltipContent></Tooltip>
+            <Tooltip><TooltipTrigger asChild><span tabIndex={0} className="flex items-center gap-1.5 rounded-sm"><HardDrive className="size-3" />Your account</span></TooltipTrigger><TooltipContent>Projects, conversations, and saved notes are available across devices. Drafts stay in this browser.</TooltipContent></Tooltip>
           </div>
           <Select value={sort} onValueChange={setSort}><SelectTrigger aria-label="Sort projects" size="sm" className="border-transparent bg-transparent text-xs text-muted-foreground shadow-none"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="recent">Recently edited</SelectItem><SelectItem value="created">Recently created</SelectItem><SelectItem value="name">Name A–Z</SelectItem></SelectContent></Select>
         </div>

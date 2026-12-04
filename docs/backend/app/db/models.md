@@ -2,7 +2,7 @@
 
 [Source](../../../../Backend/app/db/models.py) · [Backend index](../../README.md)
 
-Declares six PostgreSQL tables using SQLAlchemy 2. All primary keys use `uuid_pk()`; timestamps use [base.md](base.md). Import registers metadata without connecting. The corresponding DDL is in [the initial migration](../../migrations/versions/a1v2init0001_v2_initial_schema.md).
+Declares seven PostgreSQL tables using SQLAlchemy 2. All primary keys use `uuid_pk()`; timestamps use [base.md](base.md). Import registers metadata without connecting. The corresponding DDL is in [the initial migration](../../migrations/versions/a1v2init0001_v2_initial_schema.md) and [the notes migration](../../migrations/versions/a2v2notes002_project_notes.md).
 
 ## Tables and relationships
 
@@ -22,7 +22,7 @@ Checks require nonempty trimmed lowercase email, valid nonblank bounded names wh
 
 Columns: UUID `id`; required UUID `user_id` (`users.id`, `ON DELETE CASCADE`); required `name` (255); nullable text `description`; nullable timestamp `deleted_at`; creation/update timestamps.
 
-Checks require a trimmed-name length of 1–255 and a nonblank description when present. Indexes: `ix_projects_user_id`, `ix_projects_owner_listing(user_id, updated_at, id)`, and partial `ix_projects_owner_live` on the same columns where `deleted_at IS NULL`. `user` is the parent relationship; `documents` and `conversations` have ORM delete-orphan cascades. Normal repositories hide tombstones while external cleanup proceeds.
+Checks require a trimmed-name length of 1–255 and a nonblank description when present. Indexes: `ix_projects_user_id`, `ix_projects_owner_listing(user_id, updated_at, id)`, and partial `ix_projects_owner_live` on the same columns where `deleted_at IS NULL`. `user` is the parent relationship; `documents`, `conversations`, and `notes` have ORM delete-orphan cascades. Unloaded notes use the database cascade (`passive_deletes=True`). Normal repositories hide tombstones while external cleanup proceeds.
 
 ### `Document` → `documents`
 
@@ -81,6 +81,18 @@ Unique indexes enforce `(conversation_id, position)`, `(conversation_id, client_
 
 Checks cover kind/status/stage enumerations, counters, lease token, snapshot JSON type, and finish time no earlier than creation. Indexes support due order, partial claimable due order, running lease expiry, immutable owner/project/target history, and non-null live document links. The partial unique `uq_processing_jobs_one_nonterminal_per_target_kind` prevents two active jobs for the same target and kind (`awaiting_upload`, `queued`, `running`, `retry_wait`).
 
+### `Note` → `notes`
+
+| Columns | Meaning / defaults |
+| --- | --- |
+| `id`, `project_id` | UUID primary key; required cascading project FK. `project.user_id` supplies the owner. |
+| `source_message_id` | Optional, unique live message FK. `ON DELETE SET NULL` preserves the note when the conversation disappears. |
+| `title`, `text` | Required title of up to 120 characters and unbounded Markdown text, with database checks against empty space-trimmed values. |
+| `citations` | Required JSONB array, default `[]`. Verified evidence is copied by the [repository](../repositories/notes.md). |
+| `created_at`, `updated_at`, `revision` | Timezone-aware timestamps and integer revision ≥1, initially 1. Browser transfer supplies the original dates; API edits advance the revision. |
+
+`ix_notes_project_activity(project_id, updated_at DESC, id DESC)` supports the project listing. The [migration](../../migrations/versions/a2v2notes002_project_notes.md) also restricts SQL access; project ownership is checked by the API.
+
 ## Enumerations
 
 `DOCUMENT_STATUSES`, `MESSAGE_ROLES`, `GENERATION_STATUSES`, `JOB_KINDS`, `JOB_STATUSES`, `JOB_STAGES`, and terminal/nonterminal job tuples mirror [schema enums](../schemas/common.md). These tuples construct SQL checks and queue filters; they do not perform transitions.
@@ -93,7 +105,7 @@ Checks cover kind/status/stage enumerations, counters, lease token, snapshot JSO
 - **Returns:** SQL text such as `status IN ('Pending', 'Processing', 'Completed', 'Failed')`.
 - **Work:** Single-quotes each constant, joins with commas, and formats the expression for `CheckConstraint`. It is not a user-input SQL escaping function.
 
-The six ORM classes have no locally implemented methods; constructors, attribute instrumentation, and persistence behavior come from SQLAlchemy and the declared relationships/defaults.
+The seven ORM classes have no locally implemented methods; constructors, attribute instrumentation, and persistence behavior come from SQLAlchemy and the declared relationships/defaults.
 
 <!-- BEGIN LINE WALKTHROUGH -->
 <a id="walk--in-list"></a>

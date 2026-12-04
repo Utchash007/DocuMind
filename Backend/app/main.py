@@ -20,15 +20,21 @@ app = FastAPI(title="DocuMind Backend", version="2.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        origin.strip()
-        for origin in os.getenv(
-            "CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
-        ).split(",")
+        origin.strip().rstrip("/")
+        for origin in (
+            os.getenv("CORS_FROM_FRONTEND")
+            or os.getenv("CORS_ORIGINS")
+            or "http://localhost:3000,http://127.0.0.1:3000"
+        ).replace("\r", "").replace("\n", ",").split(",")
         if origin.strip()
     ],
+    allow_origin_regex=(
+        os.getenv("CORS_FROM_FRONTEND_REGEX") or os.getenv("CORS_ORIGIN_REGEX") or ""
+    ).strip() or None,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
+    max_age=600,
 )
 
 app.include_router(users_router)

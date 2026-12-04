@@ -110,6 +110,18 @@ export interface Citation {
   indexVersion: string;
 }
 
+export interface Note {
+  id: string;
+  projectId: string;
+  sourceMessageId: string | null;
+  title: string;
+  text: string;
+  citations: Citation[];
+  createdAt: string;
+  updatedAt: string;
+  revision: number;
+}
+
 // ---------------------------------------------------------------------------
 // Users
 // ---------------------------------------------------------------------------

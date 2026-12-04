@@ -3,9 +3,9 @@
 ## Run / deploy
 
 From ``Backend/`` (the worker is a separate process from the API;
-run it under the same supervisor as the API, e.g. systemd / Docker /
-PM2 -- the supervisor restarts it, and persisted jobs survive both
-API and worker restarts because PostgreSQL is the queue):
+run it under the same supervisor as the API, e.g. systemd / PM2 /
+a platform process manager -- the supervisor restarts it, and persisted
+jobs survive API and worker restarts because PostgreSQL is the queue):
 
 ```powershell
 cd Backend

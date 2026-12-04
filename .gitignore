@@ -16,6 +16,7 @@ node_modules/
 *.tsbuildinfo
 .cache/
 .turbo/
+.vercel/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -85,9 +86,3 @@ Desktop.ini
 !/Backend/
 !/Frontend/
 !/docs/
-# All-in-one image and browser-based Heroku deployment
-!/Dockerfile
-!/.dockerignore
-!/.gitattributes
-!/heroku.yml
-!/app.json

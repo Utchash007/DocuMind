@@ -23,6 +23,7 @@ export function ProjectSidebar() {
   const { state: { project }, actions } = useProject();
   const identity = useWorkspace((state) => state.identity);
   const notes = useWorkspace((state) => state.notes);
+  const notesStatus = useWorkspace((state) => state.notesStatus);
   const documentsPage = useWorkspace((state) => (identity ? state.documentsByScope[projectScope(identity, project.id)] : undefined));
   const conversationsPage = useWorkspace((state) => (identity ? state.conversationsByScope[projectScope(identity, project.id)] : undefined));
   const uploadingProjectId = useWorkspace((state) => state.uploadingProjectId);
@@ -108,8 +109,8 @@ export function ProjectSidebar() {
             <Button variant="ghost" size="icon-xs" aria-label="Add note" onClick={() => actions.openPanel({ kind: "note" })}><Plus /></Button>
           </div>
           {projectNotes.length ? (
-            <ul className="space-y-1">{projectNotes.map((note) => <li key={note.id}><button onClick={() => actions.openPanel({ kind: "note", id: note.id })} className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition-colors hover:bg-sidebar-accent"><Bookmark className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span className="line-clamp-2 text-xs leading-5">{note.title}</span></button></li>)}</ul>
-          ) : <p className="px-2.5 text-[11px] leading-5 text-muted-foreground">Save a useful answer or add a thought of your own. Notes stay on this device.</p>}
+            <ul className="space-y-1">{projectNotes.map((note) => <li key={note.id}><button onClick={() => actions.openPanel({ kind: "note", original: note })} className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition-colors hover:bg-sidebar-accent"><Bookmark className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span className="line-clamp-2 text-xs leading-5">{note.title}</span></button></li>)}</ul>
+          ) : <p className="px-2.5 text-[11px] leading-5 text-muted-foreground">{notesStatus === "error" ? "Saved notes could not be loaded." : notesStatus === "ready" ? "Save a useful answer or add a thought of your own." : "Loading saved notes…"}</p>}
         </section>
 
         <section aria-labelledby={`${sectionId}-guide`} className="mt-8 rounded-xl border border-sidebar-border bg-card/65 p-4">
@@ -177,4 +178,3 @@ function DocumentRow({ document, jobStage }: { document: Document; jobStage?: st
     </li>
   );
 }
-

@@ -141,6 +141,7 @@ export class ProjectsActions {
     if (!identity) return false;
     await deleteProject(projectId);
     if (!this.#current(identity.generation)) return false;
+    this.#get().internal_removeProjectNotes(projectId);
     this.#set((state) => ({
       projectsByUser: projectsReducer(state.projectsByUser, { type: "remove", scope: projectScope(identity.userId, "list"), projectId }),
       projectDetailByUser: removeProjectMaps(state.projectDetailByUser, projectId),

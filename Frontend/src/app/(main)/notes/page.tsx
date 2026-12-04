@@ -11,6 +11,7 @@ import { WorkspaceNotices } from "@/components/workspace-notices";
 
 export default function NotesPage() {
   const notes = useWorkspace((state) => state.notes);
+  const status = useWorkspace((state) => state.notesStatus);
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b bg-card/65">
@@ -25,9 +26,9 @@ export default function NotesPage() {
       <main id="main-content" className="mx-auto w-full max-w-4xl flex-1 px-6 pt-10 pb-16 sm:pt-14">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="mb-3 text-[10px] font-semibold tracking-[0.18em] text-muted-foreground uppercase">On this device · your account only</p>
+            <p className="mb-3 text-[10px] font-semibold tracking-[0.18em] text-muted-foreground uppercase">Your account · all projects</p>
             <h1 className="text-3xl font-semibold tracking-[-0.045em]">Saved notes</h1>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground">Editable notes are local to this browser and account — never part of server history. They export with your projects.</p>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">Notes are saved with each project. Sign in on any device to read or edit them.</p>
           </div>
         </div>
         <WorkspaceNotices />
@@ -46,13 +47,13 @@ export default function NotesPage() {
               </li>
             ))}
           </ul>
-        ) : (
+        ) : status === "idle" || status === "loading" ? <p role="status" className="mt-7 text-sm text-muted-foreground">Loading saved notes…</p> : status === "ready" ? (
           <div className="mt-7 rounded-2xl border border-dashed px-5 py-16 text-center">
             <Plus className="mx-auto mb-4 size-7 text-muted-foreground" />
             <p className="font-medium">No notes yet</p>
             <p className="mt-2 text-sm text-muted-foreground">Open a project and save an answer, or add a note from the sidebar.</p>
           </div>
-        )}
+        ) : null}
       </main>
     </div>
   );

@@ -23,7 +23,7 @@ For developers who want to run and inspect a document-research application, Docu
 - **Keep research together.** Projects hold sources and multiple conversations. Save answers as editable notes, generate study guides, and export your work as Markdown.
 - **Process PDFs in the background.** A separate worker handles indexing and retryable jobs; processing state is stored in PostgreSQL.
 
-The trade-off is operating a frontend, API, worker, and external services. Uploads support PDFs with extractable text, up to **25 MiB and 200 pages**. OCR, other upload formats, and collaborative sharing are not implemented. Notes are saved on the current device; answers arrive as complete responses rather than a token stream.
+The trade-off is operating a frontend, API, worker, and external services. Uploads support PDFs with extractable text, up to **25 MiB and 200 pages**. OCR, other upload formats, and collaborative sharing are not implemented. Answers arrive as complete responses rather than a token stream.
 
 ## Get started
 
@@ -45,39 +45,21 @@ if (-not (Test-Path Frontend/.env.local)) { Copy-Item Frontend/.env.example Fron
 
 Once running, open [localhost:3000](http://localhost:3000). Interactive API documentation is at [localhost:8000/docs](http://localhost:8000/docs).
 
-## Run with containers
+## Deploy the frontend to Vercel
 
-Two multi-stage images, `Backend/Dockerfile` and `Frontend/Dockerfile`. The browser only ever talks to the frontend; the frontend server reaches the FastAPI backend over a shared Docker network, and the backend is not published to the host.
+The frontend deploys as a standard Next.js app on Vercel. The FastAPI API, PDF worker, PostgreSQL database, and Chroma index are long-lived services and must be hosted separately; Vercel runs the Next.js server and its route handlers only.
 
-```powershell
-docker network create documind
-docker build -t documind-backend -f Backend/Dockerfile Backend
-docker build -t notemind-web -f Frontend/Dockerfile Frontend
-docker run --rm --network documind --env-file .env documind-backend alembic upgrade head
-```
+1. Import the repository in Vercel and set the project **Root Directory** to `Frontend` (framework preset: Next.js, build command `npm run build`).
+2. Add the frontend environment variables from [`Frontend/.env.example`](Frontend/.env.example). At minimum:
+   - `BACKEND_URL=https://<your-api-host>` — server-only origin used by the `/api/backend` proxy (`CORS_ORIGIN_FROM_BACKEND` is the fallback for a separately hosted API);
+   - `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `APPWRITE_API_KEY` — server-only auth settings;
+   - `NEXT_PUBLIC_API_BASE_URL=/api/backend` and, optionally, `NEXT_PUBLIC_APPWRITE_ENDPOINT` / `NEXT_PUBLIC_APPWRITE_PROJECT_ID`.
+3. Register the production Vercel hostname as an **Appwrite Web platform** so email-code sign-in works, and add it to the backend's `CORS_FROM_FRONTEND`. Preview deployments use per-branch hostnames; register them too, or set `CORS_FROM_FRONTEND_REGEX` (for example `^https://[a-z0-9-]+\.vercel\.app$`), if you test sign-in on previews.
+4. Deploy, then open the project's **Analytics** tab in Vercel and click **Enable** for [Vercel Web Analytics](https://vercel.com/analytics). The tracking component is wired through `VercelAnalytics` in the root layout and filters `/api/backend/` upload/download URLs; it stays inert during local development. This filter affects telemetry only and does not change the 4.5 MB function request-body cap below.
 
-Run the API, worker, and frontend containers with the commands in [getting-started.md](docs/getting-started.md#4b-run-the-same-stack-with-containers), then open [localhost:3000](http://localhost:3000). Configuration comes from the environment (`--env-file .env` and `Frontend/.env.local`) — the same files that drive the local processes.
+Vercel Functions accept request bodies up to **4.5 MB** by default (20 MiB is an opt-in public beta for Node.js functions), while NoteMind accepts PDFs up to **25 MiB** through the Next.js proxy. PDFs above the platform limit return `413 FUNCTION_PAYLOAD_TOO_LARGE`; supporting them needs a direct-to-backend upload flow, which is a backend change. Smaller PDFs, chat, notes, and exports are unaffected.
 
-### All-in-one image for Render
-
-The root `Dockerfile` builds the same three components into one image for platforms that run a single container, such as a Render **Web Service** with the Docker runtime (context: repository root, Dockerfile path: `./Dockerfile`):
-
-- the Next.js standalone server listens on `0.0.0.0:${PORT}` (Render assigns `PORT`; defaults to `10000` elsewhere), which is the only public port;
-- FastAPI runs on `127.0.0.1:8000` behind the frontend's `/api/backend` proxy (`BACKEND_URL=http://127.0.0.1:8000`), alongside the PDF worker;
-- Alembic migrations run at container start (`RUN_MIGRATIONS=false` skips them); supervisor restarts a crashed process;
-- all three processes write to stdout/stderr so Render's log stream shows everything.
-
-Set the environment variables from `Backend/.env.example` and `Frontend/.env.example` on the service (at minimum `DATABASE_URL`, the Appwrite server values, `APPWRITE_STORAGE_BUCKET_ID`, `CHROMA_API_KEY`/`CHROMA_TENANT`/`CHROMA_DATABASE`, `GROQ_API_KEY`, and `CORS_ORIGINS=https://<your-service>.onrender.com`). Keep `DOCUMIND_EMBEDDING_PROVIDER`/`HF_API_KEY` (or `JINA_API_KEY` when using Jina), and set the New Relic variables only if you use them. Do not set `PORT`; Render provides it. Set the health check path to `/sign-in`. An always-on instance is recommended: the in-container PDF worker only runs while the web service is awake, and free instances sleep.
-
-### Heroku deployment from Windows
-
-[![Deploy to Heroku](https://www.herokucdn.com/deploy/button.svg)](https://www.heroku.com/deploy?template=https://github.com/Utchash007/DocuMind/tree/main)
-
-The root `heroku.yml` and `app.json` enable browser-based deployment from GitHub. Heroku builds the image remotely, runs Alembic in its release phase, and starts all three processes on one web dyno. The deployment is configured for **Jina AI**, requires **`JINA_API_KEY`**, and uses **`jina-embeddings-v5-omni-small`** to match the configured index.
-
-Publish the deployment changes to GitHub before using the button. Follow the [Heroku browser deployment guide](docs/heroku.md) for the configuration form, paid dyno sizing, Appwrite hostname setup, and future GitHub deployments. No local Heroku CLI or Docker installation is needed.
-
-### New Relic
+## New Relic
 
 Both tiers report to New Relic. Add the license key to the root `.env`:
 
@@ -96,7 +78,7 @@ The agent stays switched off while the key is empty, so nothing else changes. Wi
 4. **Inspect the citations** to read the supporting passages and open the original pages.
 5. **Save a useful answer as a note**, or choose **Export** to copy or download Markdown.
 
-Projects and conversations persist on the server. Editable notes and drafts use account-scoped browser storage and do not sync across devices; clearing browser data removes them.
+Saved notes persist in PostgreSQL with their project and are available across devices. Existing notes transfer when you sign in on each browser that holds them. A browser copy is removed only after the server confirms it; if a note cannot transfer, the workspace offers a retry and a download of the remaining copies. Unsaved drafts stay in that browser.
 
 ## How it works
 
@@ -107,7 +89,7 @@ NoteMind browser UI
 Next.js ── Appwrite email sign-in and session cookie
     │ session-bound JWT through /api/backend
     ▼
-FastAPI ── PostgreSQL: projects, documents, conversations, jobs
+FastAPI ── PostgreSQL: projects, documents, conversations, saved notes, jobs
     │
     ├── Private PDFs ── Appwrite Storage
     ├── PDF worker ── page-bound text ── embeddings ── Chroma Cloud
@@ -132,7 +114,7 @@ Original PDFs live in Appwrite Storage, extracted text and vectors in Chroma, an
 | **Embeddings** | Hugging Face Inference API or Jina AI | ![Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-FFD21E?style=flat-square) |
 | **Vector search** | Chroma Cloud, combined with BM25 keyword retrieval | ![ChromaDB](https://img.shields.io/badge/ChromaDB-0078D4?style=flat-square) |
 | **Observability** | New Relic APM for the API, the worker, and the web tier | ![NewRelic](https://img.shields.io/badge/New_Relic-1CE783?style=flat-square) |
-| **Containers** | Multi-stage Docker images | ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square) |
+| **Analytics** | Vercel Web Analytics | ![Vercel](https://img.shields.io/badge/Vercel-000000?style=flat-square&logo=vercel&logoColor=white) |
 
 ## Development and verification
 
@@ -144,18 +126,18 @@ npm run build
 npx tsc --noEmit --incremental false
 ```
 
-Project tests, fixtures, and test runners were retired on **2026-11-11**. Current checks are frontend lint/type/build checks and backend syntax/reference validation. A fresh service-backed installation, PostgreSQL migration/concurrency/durability, live authentication/storage/model integrations, and worker supervision remain unverified.
+Project tests, fixtures, and test runners were retired on **2026-11-11**. Current checks are frontend lint/type/build checks and backend syntax/reference validation. Saved-note transfer, ownership, concurrent edits, and Markdown export have also been checked with isolated PostgreSQL and a browser using local authentication doubles. A full service-backed installation, live authentication/storage/model integrations, and worker supervision remain unverified.
 
-The application is **v2-only**. Filename-based APIs, browser imports, and `/notebooks/[id]` compatibility routes have been removed. Old browser data is not read or automatically deleted, and unresolved legacy citations have no automatic repair path.
+The application is **v2-only**. Filename-based APIs, v1 browser imports, and `/notebooks/[id]` compatibility routes have been removed. The old `notemind-workspace` key is untouched. Only account-keyed v2 saved notes are transferred; unresolved citations have no automatic repair path.
 
 ## Documentation and code map
 
-The repository keeps `Backend/`, `Frontend/`, `docs/`, `README.md`, `.gitignore`, `.gitattributes`, `Dockerfile`, `.dockerignore`, `heroku.yml`, and `app.json` at the root. Other root files and folders are local-only and ignored by Git.
+The repository keeps `Backend/`, `Frontend/`, `docs/`, `README.md`, and `.gitignore` at the root. Other root files and folders are local-only and ignored by Git. Vercel deploys only `Frontend/`; the API, worker, and database run on separate infrastructure.
 
 | Start here | What you'll find |
 | --- | --- |
 | [Local setup](docs/getting-started.md) | Service configuration, installation, startup, troubleshooting, and an API request example |
-| [Heroku deployment](docs/heroku.md) | Browser-only GitHub deployment with Jina AI, release migrations, and Appwrite setup |
+| [Vercel deployment](#deploy-the-frontend-to-vercel) | Frontend hosting, environment variables, Appwrite hostname, and analytics |
 | [Frontend guide](Frontend/README.md) | Authentication, routes, interactions, state, and frontend verification |
 | [Backend reference](docs/backend/README.md) | Per-file and per-function explanations with numbered Python source |
 | [HTTP handlers](docs/backend/README.md#architecture-and-suggested-reading-order) and [TypeScript API types](Frontend/src/lib/api-types.ts) | Resource endpoints, response shapes, and ownership boundaries |

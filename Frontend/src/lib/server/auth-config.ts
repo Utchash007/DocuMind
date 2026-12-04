@@ -1,4 +1,18 @@
 // Shared by the optimistic routing gate and authoritative server auth.
+
+/**
+ * Backend origin for server-side proxying. The frontend and API are hosted
+ * separately, so `CORS_ORIGIN_FROM_BACKEND` names the API origin from this
+ * app's perspective; `BACKEND_URL` remains the explicit override.
+ */
+export function backendOrigin(): string {
+  return (
+    process.env.BACKEND_URL
+    || process.env.CORS_ORIGIN_FROM_BACKEND
+    || "http://127.0.0.1:8000"
+  ).replace(/\/+$/, "");
+}
+
 export function appwriteProjectId(): string {
   return process.env.APPWRITE_PROJECT_ID?.trim() || process.env.NEXT_PUBLIC_APPWRITE_PROJECT_ID?.trim() || "";
 }

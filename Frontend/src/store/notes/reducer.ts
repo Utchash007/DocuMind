@@ -1,13 +1,13 @@
-import type { LocalNote } from "@/lib/projects";
+import type { Note } from "@/lib/api-types";
 
 export type NotesAction =
-  | { type: "save"; note: LocalNote }
+  | { type: "save"; note: Note }
   | { type: "remove"; id: string }
   | { type: "remove-project"; projectId: string }
-  | { type: "replace-all"; notes: LocalNote[] }
+  | { type: "replace-all"; notes: Note[] }
   | { type: "reset" };
 
-export function notesReducer(notes: LocalNote[], action: NotesAction): LocalNote[] {
+export function notesReducer(notes: Note[], action: NotesAction): Note[] {
   switch (action.type) {
     case "reset": return [];
     case "replace-all": return action.notes;

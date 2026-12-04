@@ -2,11 +2,11 @@
 
 [Source](../../../Backend/app/main.py) · [Backend index](../README.md)
 
-Creates the synchronous FastAPI application exported as `app` (title `DocuMind Backend`, version `2.0.0`). Importing the module first loads the repository-root application environment, then registers the user, project, document/job, conversation, and message routers. Provider clients and database connections are resolved later by dependencies.
+Creates the synchronous FastAPI application exported as `app` (title `DocuMind Backend`, version `2.0.0`). Importing the module first loads the repository-root application environment, then registers the user, project, document/job, conversation, message, and [saved-note](api/notes.md) routers. Provider clients and database connections are resolved later by dependencies.
 
 ## Configuration and middleware
 
-`CORS_ORIGINS` is split on commas, stripped, and empty entries are discarded. Its default allows `http://localhost:3000` and `http://127.0.0.1:3000`. CORS allows all methods and headers but sets `allow_credentials=False`. FastAPI supplies its usual OpenAPI, Swagger, and ReDoc endpoints.
+`CORS_FROM_FRONTEND` is split on commas or newlines, stripped, stripped of a trailing slash, and empty entries are discarded. Its default allows `http://localhost:3000` and `http://127.0.0.1:3000`; separately hosted frontends add their exact production origin (for example `https://your-app.vercel.app`). `CORS_ORIGINS` is a legacy alias used only when `CORS_FROM_FRONTEND` is empty. Optional `CORS_FROM_FRONTEND_REGEX` (legacy `CORS_ORIGIN_REGEX`) matches dynamic hosts such as Vercel preview deployments. CORS allows all methods and headers, caches preflight responses for 600 seconds, and sets `allow_credentials=False` because the API authenticates with bearer JWTs rather than browser cookies. FastAPI supplies its usual OpenAPI, Swagger, and ReDoc endpoints.
 
 ## Functions
 
@@ -21,7 +21,7 @@ Creates the synchronous FastAPI application exported as `app` (title `DocuMind B
 
 #### Line-by-line execution
 
-[Current source: lines 40–42](../../../Backend/app/main.py#L40-L42). Line numbers below are file line numbers, not a separate example.
+[Current source: lines 48–50](../../../Backend/app/main.py#L48-L50). Line numbers below are file line numbers, not a separate example.
 
 **Parameters and binding**
 
@@ -32,18 +32,18 @@ No parameters.
 **Numbered source**
 
 ```text
-  40 | @app.get("/")
-  41 | def read_root() -> dict[str, str]:
-  42 |     return {"message": "Welcome to DocuMind API"}
+  48 | @app.get("/")
+  49 | def read_root() -> dict[str, str]:
+  50 |     return {"message": "Welcome to DocuMind API"}
 ```
 
 **What each line does** (blank lines are visual separators)
 
 | Line | Detailed operation |
 | --- | --- |
-| L40 | Register the handler with FastAPI using `app.get('/')`; method/path, response validation, aliases, and status options are declaration-time metadata. |
-| L41 | Define `read_root`; bind its arguments when called. The body executes only when invoked. |
-| L42 | Compute the return value: build a dictionary from the shown key/value entries, evaluating values now; ** entries expand another mapping. Return that value and end this call; enclosing finally/context-manager cleanup still runs before control reaches the caller. |
+| L48 | Register the public root GET handler. |
+| L49 | Define the synchronous handler, with no dependencies or input. |
+| L50 | Return the welcome message as JSON. |
 
 <!-- END LINE WALKTHROUGH -->
 
@@ -58,7 +58,7 @@ No parameters.
 
 #### Line-by-line execution
 
-[Current source: lines 45–53](../../../Backend/app/main.py#L45-L53). Line numbers below are file line numbers, not a separate example.
+[Current source: lines 53–61](../../../Backend/app/main.py#L53-L61). Line numbers below are file line numbers, not a separate example.
 
 **Parameters and binding**
 
@@ -69,29 +69,29 @@ No parameters.
 **Numbered source**
 
 ```text
-  45 | @app.get("/health")
-  46 | def health_check() -> dict[str, object]:
-  47 |     return {
-  48 |         "status": "healthy",
-  49 |         "config": {
-  50 |             "groq_api_key_loaded": bool(os.getenv("GROQ_API_KEY")),
-  51 |             "chroma_host_loaded": bool(os.getenv("CHROMA_HOST")),
-  52 |         },
-  53 |     }
+  53 | @app.get("/health")
+  54 | def health_check() -> dict[str, object]:
+  55 |     return {
+  56 |         "status": "healthy",
+  57 |         "config": {
+  58 |             "groq_api_key_loaded": bool(os.getenv("GROQ_API_KEY")),
+  59 |             "chroma_host_loaded": bool(os.getenv("CHROMA_HOST")),
+  60 |         },
+  61 |     }
 ```
 
 **What each line does** (blank lines are visual separators)
 
 | Line | Detailed operation |
 | --- | --- |
-| L45 | Register the handler with FastAPI using `app.get('/health')`; method/path, response validation, aliases, and status options are declaration-time metadata. |
-| L46 | Define `health_check`; bind its arguments when called. The body executes only when invoked. |
-| L47 | Compute the return value: build a dictionary from the shown key/value entries, evaluating values now; ** entries expand another mapping. Return that value and end this call; enclosing finally/context-manager cleanup still runs before control reaches the caller. |
-| L48 | Add mapping entry `'status'`: `'healthy'`. |
-| L49 | Add mapping entry `'config'`: build a dictionary from the shown key/value entries, evaluating values now; ** entries expand another mapping. |
-| L50 | Add mapping entry `'groq_api_key_loaded'`: `bool(os.getenv('GROQ_API_KEY'))` — Convert the value's truthiness to True or False; inputs include `os.getenv('GROQ_API_KEY')` — Read a process environment value, using the supplied fallback if absent. |
-| L51 | Add mapping entry `'chroma_host_loaded'`: `bool(os.getenv('CHROMA_HOST'))` — Convert the value's truthiness to True or False; inputs include `os.getenv('CHROMA_HOST')` — Read a process environment value, using the supplied fallback if absent. |
-| L52 | Close the expression/container begun at L49; this delimiter adds no separate operation. The enclosing call/assignment uses the completed value. |
-| L53 | Close the expression/container begun at L47; this delimiter adds no separate operation. The enclosing call/assignment uses the completed value. |
+| L53 | Register the public health GET handler. |
+| L54 | Define the synchronous handler with a dictionary result. |
+| L55 | Construct its response. |
+| L56 | Report the application's static liveness status. |
+| L57 | Start the configuration-presence object. |
+| L58 | Report whether `GROQ_API_KEY` is nonempty, without exposing it. |
+| L59 | Report whether `CHROMA_HOST` is nonempty. |
+| L60 | Finish the configuration object. |
+| L61 | Return the assembled response. |
 
 <!-- END LINE WALKTHROUGH -->

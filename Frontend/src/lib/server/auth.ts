@@ -2,7 +2,7 @@ import "server-only";
 
 import { Account, AppwriteException, Client, ID, Users } from "node-appwrite";
 import { headers } from "next/headers";
-import { appwriteProjectId } from "@/lib/server/auth-config";
+import { appwriteProjectId, backendOrigin } from "@/lib/server/auth-config";
 export { sameOrigin, sessionCookieName } from "@/lib/server/auth-config";
 
 /**
@@ -251,7 +251,7 @@ export interface BackendResult<T> {
 }
 
 export async function callBackendMe<T>(jwt: string, method: "GET" | "PATCH", body?: unknown): Promise<BackendResult<T>> {
-  const base = (process.env.BACKEND_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
+  const base = backendOrigin();
   try {
     const response = await fetch(`${base}/me`, {
       method,

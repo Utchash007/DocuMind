@@ -1,6 +1,6 @@
 # NoteMind frontend
 
-An account-owned project research workspace for DocuMind v2, with Appwrite email-code sign-in and profile onboarding. Built with Next.js 16 App Router, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, and Zustand. Only editable notes are browser-local; projects, PDF metadata, and conversations persist in PostgreSQL.
+An account-owned project research workspace for DocuMind v2, with Appwrite email-code sign-in and profile onboarding. Built with Next.js 16 App Router, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, and Zustand. Projects, PDF metadata, conversations, and saved notes persist in PostgreSQL.
 
 The interface uses the [Chalk theme from tweakcn](https://tweakcn.com/r/themes/cmmjgn9pc000404lg7c2q0fl6), with light, dark, and system appearance settings. Theme tokens and shared styles live in [`src/app/globals.css`](src/app/globals.css).
 
@@ -20,7 +20,7 @@ If `.env.local` already exists, merge the settings rather than replacing it. Con
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `BACKEND_URL` | `http://127.0.0.1:8000` | Server-only FastAPI origin used by the Next.js proxy |
+| `BACKEND_URL` | `http://127.0.0.1:8000` | Server-only FastAPI origin used by the Next.js proxy; `CORS_ORIGIN_FROM_BACKEND` is the fallback when the frontend and API are hosted separately |
 | `NEXT_PUBLIC_API_BASE_URL` | `/api/backend` | Browser API base URL; compiled into the frontend at build time |
 | `APPWRITE_ENDPOINT` | Public fallback, then cloud endpoint | Server-side Appwrite API endpoint, including `/v1` |
 | `APPWRITE_PROJECT_ID` | Public fallback | Server Appwrite project ID, matching FastAPI |
@@ -35,6 +35,15 @@ For production:
 npm run build
 npm run start
 ```
+
+### Deploy to Vercel
+
+1. Import the repository in Vercel and set **Root Directory** to `Frontend` (framework preset: Next.js).
+2. Add `BACKEND_URL` (the deployed FastAPI origin, or `CORS_ORIGIN_FROM_BACKEND` as its fallback), `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, and `APPWRITE_API_KEY` as server-only environment variables. Keep `NEXT_PUBLIC_API_BASE_URL=/api/backend`; add the optional `NEXT_PUBLIC_APPWRITE_*` fallbacks only if needed.
+3. Register the Vercel production hostname as an Appwrite **Web** platform and add it to the backend's `CORS_FROM_FRONTEND`. For preview deployments, register each hostname or set the backend's `CORS_FROM_FRONTEND_REGEX` (for example `^https://[a-z0-9-]+\.vercel\.app$`).
+4. Deploy, then enable **Web Analytics** in the Vercel project's Analytics tab. The tracking component is integrated in `src/app/layout.tsx` through `VercelAnalytics` and filters `/api/backend/` upload/download URLs; it is inert locally and does not change the platform's 4.5 MB function request-body cap.
+
+The API, PDF worker, PostgreSQL database, and Chroma index are not hosted by this Vercel project. Vercel Functions cap request bodies at **4.5 MB** by default (20 MiB is an opt-in beta), so PDFs above that limit cannot pass through `/api/backend`; supporting the full 25 MiB budget requires a direct-to-backend upload flow. Chat, notes, exports, and smaller PDFs work through the proxy.
 
 ### Appwrite email-code authentication
 
@@ -70,7 +79,7 @@ Next.js stores the session secret in a host-only HttpOnly, SameSite cookie (`Sec
 | `/` | Account project dashboard; creation, search (`Ctrl/Cmd + K`), sorting, renaming, and deletion |
 | `/projects/[projectId]` | Project sources, processing status, conversations, notes, and export |
 | `/projects/[projectId]/conversations/[conversationId]` | Persisted conversation, retry/cancel, and citations |
-| `/notes` | Account-scoped on-device notes |
+| `/notes` | Saved notes from all live projects owned by the signed-in account |
 | `/help` | Getting started, storage/privacy information, and connection troubleshooting |
 
 - Upload PDFs with extractable text, up to 25 MiB and 200 pages. There is no global shared-file picker.
@@ -80,14 +89,14 @@ Next.js stores the session secret in a host-only HttpOnly, SameSite cookie (`Sec
 - Citation chips show the supporting passage and open the source PDF at its one-based page number.
 - Save answers as notes, write your own notes, and edit Markdown with a preview.
 - Generate an overview, FAQ, or study guide in the project conversation.
-- **Share** copies or downloads a Markdown export containing sources, notes, conversations, and citations.
+- **Export** copies or downloads Markdown containing sources, notes, conversations, and citations.
 - Desktop sidebars collapse; narrow screens use a navigation drawer.
 
 ## Workspace storage and authentication scope
 
-PostgreSQL owns project/document metadata, conversations/messages, and durable processing jobs. Private PDFs live in Appwrite Storage; published chunks live in `documind_chunks_v2`. Reloads re-fetch canonical data. An upload's `202 {document, job}` means accepted, not ready to answer; the worker must publish a completed index first.
+PostgreSQL owns project/document metadata, conversations/messages, saved notes, and durable processing jobs. Private PDFs live in Appwrite Storage; published chunks live in `documind_chunks_v2`. Reloads re-fetch canonical data. An upload's `202 {document, job}` means accepted, not ready to answer; the worker must publish a completed index first.
 
-Only notes/drafts use account-scoped localStorage; clearing browser data removes them, not server projects. Notes do not sync across devices. Sign-out preserves saved data but clears active state; another account cannot see the previous account's notes. Use **Share** for complete Markdown exports (all message pages plus local notes, without embedded PDFs). Same filenames can identify distinct v2 documents; deletion queues storage/index cleanup.
+Saved notes sync across devices. When a browser restores an onboarded account, it checks `notemind-notes:<encoded Appwrite user ID>` for entries that still need to transfer. Each entry is removed only after the server confirms its contents. Retries reuse the same identity; conflicting edits, missing projects, and unverifiable citations remain on the device with retry and download controls. Unsaved drafts remain in `notemind-drafts:<encoded Appwrite user ID>`. Sign-out clears visible account data and cancels in-flight sync. **Export** collects all message and project-note pages, including notes in projects with no conversations. See the [saved notes API contract](../docs/v2-contracts.md#saved-notes).
 
 V1 APIs, browser-data import, unresolved citation DTOs, and `/notebooks/[id]` compatibility routes are removed. `notemind-workspace` is not read or automatically deleted. Existing server data and external storage are not migrated or cleaned up by this removal. Billing, collaboration, OCR, and non-PDF uploads are not implemented.
 
@@ -107,7 +116,7 @@ V1 APIs, browser-data import, unresolved citation DTOs, and `/notebooks/[id]` co
 | `src/components/chat/` | Composer, Markdown answers, actions, and citations |
 | `src/components/documents/` | Project PDF upload and processing tasks |
 | `src/components/ui/` | shadcn/ui primitives |
-| `src/store/` | Projects, documents, conversations, account-local notes, identity reset, and request cancellation |
+| `src/store/` | Account-owned resource caches, saved-note transfer, browser drafts, identity reset, and request cancellation |
 | `src/services/projects/`, `users/me.ts`, `v2http.ts` | Typed v2 API transport, uploads/polling, profile, and error parsing |
 | `src/lib/api-types.ts` | Backend-aligned v2 DTOs; `types.ts` contains auth and liveness shapes |
 | `src/app/globals.css` | Chalk tokens, local shadcn state variants, and shared styling |
@@ -131,4 +140,4 @@ npx tsc --noEmit --incremental false
 
 Project unit/browser tests, fixtures, both Playwright configurations, test output, and `test:unit`/`test:e2e` scripts were removed by request on 2026-11-11. The direct `@playwright/test` development dependency was also removed. The commands above are the current static checks.
 
-Earlier test results and outstanding live verification are recorded in [the acceptance matrix](../docs/acceptance-matrix.md#current-integration-status). Live Appwrite delivery/cookies and PDF-provider connectivity/answer quality require a configured backend. Backend implementation details are in the [mirrored Python reference](../docs/backend/README.md).
+See [development and verification](../README.md#development-and-verification) for the scope of the saved-note checks. Live Appwrite delivery/cookies and PDF-provider connectivity/answer quality require a configured backend. Backend implementation details are in the [mirrored Python reference](../docs/backend/README.md).

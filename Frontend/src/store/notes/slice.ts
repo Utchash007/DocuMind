@@ -1,20 +1,26 @@
-import { noteTitle, type LocalNote } from "@/lib/projects";
-import type { Citation, Message } from "@/lib/api-types";
+import { noteTitle } from "@/lib/projects";
+import type { Message, Note } from "@/lib/api-types";
+import { createNote, deleteNote, editNote, fetchAllNotes, transferBrowserNote } from "@/services/projects/notes";
+import { isV2ApiError, v2ErrorMessage } from "@/services/v2http";
 import { notesReducer } from "@/store/notes/reducer";
-import { readLocalDrafts, readLocalNotes, writeLocalDrafts, writeLocalNotes } from "@/store/persistence";
+import { acknowledgeBrowserNote, isLocalNote, readBrowserNotes, writeLocalDrafts } from "@/store/persistence";
 import type { StoreSetter } from "@/store/types";
 import type { WorkspaceStore } from "@/store/workspace-store";
 
 export interface NotesState {
-  notes: LocalNote[];
-  notesOwner: string | null;
+  notes: Note[];
+  notesStatus: "idle" | "loading" | "ready" | "error";
+  notesError: string | null;
+  transferError: string | null;
   drafts: Record<string, string>;
   storageError: string | null;
 }
 
 export const initialNotesState: NotesState = {
   notes: [],
-  notesOwner: null,
+  notesStatus: "idle",
+  notesError: null,
+  transferError: null,
   drafts: {},
   storageError: null,
 };
@@ -22,68 +28,119 @@ export const initialNotesState: NotesState = {
 export class NotesActions {
   readonly #set: StoreSetter<WorkspaceStore>;
   readonly #get: () => WorkspaceStore;
+  #controller = new AbortController();
+  #queue = Promise.resolve();
+  #refresh: Promise<void> | null = null;
+  readonly #removedProjects = new Set<string>();
 
   constructor(set: StoreSetter<WorkspaceStore>, get: () => WorkspaceStore) {
     this.#set = set;
     this.#get = get;
   }
 
-  loadNotesForUser = (userId: string | null) => {
-    if (!userId) {
-      this.#set({ notes: [], notesOwner: null, drafts: {} });
-      return;
+  // Serialize list replacement and writes so an older response cannot undo a save or deletion.
+  #enqueue(task: (signal: AbortSignal) => Promise<void>): Promise<void> {
+    if (!this.#get().identity) return Promise.reject(new Error("Sign in to access your notes."));
+    const { signal } = this.#controller;
+    const result = this.#queue.then(() => {
+      signal.throwIfAborted();
+      return task(signal);
+    });
+    this.#queue = result.catch(() => {});
+    return result;
+  }
+
+  refreshNotes = (): Promise<void> => {
+    const owner = this.#get().identity;
+    if (!owner) return Promise.resolve();
+    if (this.#refresh) return this.#refresh;
+    const { signal } = this.#controller;
+    this.#set({ notesStatus: "loading", notesError: null });
+    this.#refresh = this.#enqueue(async () => {
+      const notes = await fetchAllNotes(signal);
+      signal.throwIfAborted();
+      this.internal_dispatchNotes({ type: "replace-all", notes: notes.filter((n) => !this.#removedProjects.has(n.projectId)) });
+      let transferError: string | null = null;
+      try { transferError = await this.#transferStoredNotes(owner, signal); }
+      catch (error) { transferError = v2ErrorMessage(error); }
+      signal.throwIfAborted();
+      this.#set({ notesStatus: "ready", transferError });
+    }).catch((error) => {
+      if (!signal.aborted) this.#set({ notesStatus: "error", notesError: v2ErrorMessage(error) });
+    }).finally(() => { if (!signal.aborted) this.#refresh = null; });
+    return this.#refresh;
+  };
+
+  async #transferStoredNotes(owner: string, signal: AbortSignal) {
+    let reason = "The browser copy changed during transfer. Retry to check the latest version.";
+    for (const entry of readBrowserNotes(owner)) {
+      signal.throwIfAborted();
+      if (!isLocalNote(entry)) {
+        reason = "The stored format is not supported.";
+        continue;
+      }
+      try {
+        const saved = await transferBrowserNote(owner, entry, signal);
+        signal.throwIfAborted();
+        this.#upsert(saved);
+        await acknowledgeBrowserNote(owner, entry, signal);
+      } catch (error) {
+        signal.throwIfAborted();
+        reason = v2ErrorMessage(error);
+        if (isV2ApiError(error) && ![404, 409, 422].includes(error.status)) break;
+      }
     }
-    this.#set({ notes: readLocalNotes(userId), notesOwner: userId, drafts: readLocalDrafts(userId) });
-  };
+    const remaining = readBrowserNotes(owner).length;
+    return remaining ? `${remaining} browser ${remaining === 1 ? "note still needs" : "notes still need"} to transfer. ${reason}` : null;
+  }
 
-  saveNote = (projectId: string, title: string, text: string, citations: Citation[] = [], id?: string): string | null => {
-    const owner = this.#get().notesOwner;
-    if (!owner || !projectId || !title.trim() || !text.trim()) return null;
-    const existing = id ? this.#get().notes.find((note) => note.id === id) : undefined;
-    const now = new Date().toISOString();
-    const note: LocalNote = {
-      id: existing?.id ?? crypto.randomUUID(), projectId,
-      title: title.trim().slice(0, 120), text: text.trim(), citations: existing?.citations ?? citations,
-      createdAt: existing?.createdAt ?? now, updatedAt: now,
-    };
-    this.internal_dispatchNotes({ type: "save", note });
-    this.#persistNotes();
-    return note.id;
-  };
+  #upsert(note: Note) {
+    if (!this.#removedProjects.has(note.projectId)) this.internal_dispatchNotes({ type: "save", note });
+  }
 
-  removeNote = (id: string) => {
-    this.internal_dispatchNotes({ type: "remove", id });
-    this.#persistNotes();
-  };
+  #write(task: (signal: AbortSignal) => Promise<void>) {
+    const { signal } = this.#controller;
+    return this.#enqueue(task).catch((error) => {
+      signal.throwIfAborted();
+      if (isV2ApiError(error) && [404, 409].includes(error.status)) void this.refreshNotes();
+      throw error;
+    });
+  }
 
-  removeNotesForProject = (projectId: string) => {
+  saveNote = (projectId: string, id: string, title: string, text: string, original?: Note) => this.#write(async (signal) => {
+    const saved = original ? await editNote(original, title, text, signal) : await createNote(projectId, { id, title, text }, signal);
+    signal.throwIfAborted();
+    this.#upsert(saved);
+  });
+
+  bookmarkAnswer = (projectId: string, message: Message) => this.#write(async (signal) => {
+    const saved = await createNote(projectId, { sourceMessageId: message.id, title: noteTitle(message.content) }, signal);
+    signal.throwIfAborted();
+    this.#upsert(saved);
+  });
+
+  removeNote = (note: Note) => this.#write(async (signal) => {
+    await deleteNote(note, signal);
+    signal.throwIfAborted();
+    this.internal_dispatchNotes({ type: "remove", id: note.id });
+  });
+
+  internal_removeProjectNotes = (projectId: string) => {
+    this.#removedProjects.add(projectId);
     this.internal_dispatchNotes({ type: "remove-project", projectId });
-    this.#persistNotes();
   };
 
-  toggleNoteFromMessage = (message: Message, projectId: string): boolean => {
-    const existing = this.#get().notes.find((note) => note.id === `${projectId}:${message.id}`);
-    if (existing) {
-      this.removeNote(existing.id);
-      return false;
-    }
-    const now = new Date().toISOString();
-    const note: LocalNote = {
-      id: `${projectId}:${message.id}`, projectId, title: noteTitle(message.content),
-      text: message.content, citations: message.citations ?? [], createdAt: now, updatedAt: now,
-    };
-    this.internal_dispatchNotes({ type: "save", note });
-    this.#persistNotes();
-    return true;
+  internal_cancelNotes = () => {
+    this.#controller.abort();
+    this.#controller = new AbortController();
+    this.#queue = Promise.resolve();
+    this.#refresh = null;
+    this.#removedProjects.clear();
   };
 
   setDraft = (key: string, text: string) => {
     this.#set((state) => ({ drafts: { ...state.drafts, [key]: text } }));
-    const owner = this.#get().notesOwner;
-    if (owner) {
-      const next = { ...this.#get().drafts, [key]: text };
-      if (!writeLocalDrafts(owner, next)) this.reportStorageError();
-    }
+    this.#persistDrafts();
   };
 
   clearDraft = (key: string) => {
@@ -92,21 +149,15 @@ export class NotesActions {
       delete drafts[key];
       return { drafts };
     });
-    const owner = this.#get().notesOwner;
-    if (owner && !writeLocalDrafts(owner, this.#get().drafts)) this.reportStorageError();
-  };
-
-  reportStorageError = () => {
-    this.#set({ storageError: "Notes could not be saved on this device. Export important notes before leaving." });
+    this.#persistDrafts();
   };
 
   internal_dispatchNotes = (action: Parameters<typeof notesReducer>[1]) =>
     this.#set((state) => ({ notes: notesReducer(state.notes, action) }));
 
-  #persistNotes = () => {
-    const { notes, notesOwner } = this.#get();
-    if (!notesOwner) return;
-    if (!writeLocalNotes(notesOwner, notes)) this.reportStorageError();
+  #persistDrafts = () => {
+    const { drafts, identity } = this.#get();
+    if (identity) this.#set({ storageError: writeLocalDrafts(identity, drafts) ? null : "Your draft could not be saved on this device." });
   };
 }
 

@@ -32,27 +32,28 @@ export function draftsStorageKey(userId: string): string {
   return `notemind-drafts:${encodeURIComponent(userId)}`;
 }
 
-export function readLocalNotes(userId: string): LocalNote[] {
-  if (typeof window === "undefined" || !userId) return [];
-  try {
-    const raw = localStorage.getItem(notesStorageKey(userId));
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isLocalNote);
-  } catch {
-    return [];
-  }
+export function readBrowserNotes(userId: string): unknown[] {
+  const raw = localStorage.getItem(notesStorageKey(userId));
+  if (raw === null) return [];
+  const entries: unknown = JSON.parse(raw);
+  if (!Array.isArray(entries)) throw new Error("The browser's saved notes could not be read.");
+  return entries;
 }
 
-export function writeLocalNotes(userId: string, notes: LocalNote[]): boolean {
-  if (typeof window === "undefined" || !userId) return false;
-  try {
-    localStorage.setItem(notesStorageKey(userId), JSON.stringify(notes));
-    return true;
-  } catch {
-    return false;
+export async function acknowledgeBrowserNote(userId: string, note: LocalNote, signal: AbortSignal) {
+  const key = notesStorageKey(userId);
+  function removeConfirmedSnapshot() {
+    signal.throwIfAborted();
+    const entries = readBrowserNotes(userId);
+    const snapshot = JSON.stringify(note);
+    const index = entries.findIndex((entry) => JSON.stringify(entry) === snapshot);
+    if (index === -1) return; // Another tab removed it or has newer edits.
+    entries.splice(index, 1);
+    if (entries.length) localStorage.setItem(key, JSON.stringify(entries));
+    else localStorage.removeItem(key);
   }
+  if (navigator.locks) await navigator.locks.request(key, { signal }, removeConfirmedSnapshot);
+  else removeConfirmedSnapshot();
 }
 
 export function readLocalDrafts(userId: string): Record<string, string> {

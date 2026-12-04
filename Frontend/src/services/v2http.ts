@@ -1,5 +1,5 @@
 import { API_BASE } from "@/services/api/api";
-import type { ApiError, ErrorCode } from "@/lib/api-types";
+import type { ApiError, ErrorCode, PaginatedResponse } from "@/lib/api-types";
 
 export { API_BASE };
 
@@ -103,6 +103,20 @@ export function queryString(params: Record<string, string | number | null | unde
   }
   const text = search.toString();
   return text ? `?${text}` : "";
+}
+
+export async function collectPages<T extends { id: string }>(readPage: (cursor: string | null) => Promise<PaginatedResponse<T>>): Promise<T[]> {
+  const items = new Map<string, T>();
+  const cursors = new Set<string>();
+  let cursor: string | null = null;
+  do {
+    const page = await readPage(cursor);
+    for (const item of page.items) items.set(item.id, item);
+    cursor = page.nextCursor;
+    if (cursor && cursors.has(cursor)) throw new Error("The server returned a repeated page. Refresh and try again.");
+    if (cursor) cursors.add(cursor);
+  } while (cursor);
+  return [...items.values()];
 }
 
 export interface V2FetchOptions {

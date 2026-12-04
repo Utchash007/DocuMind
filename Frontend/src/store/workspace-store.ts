@@ -6,6 +6,7 @@ import { flattenActions } from "@/store/flatten-actions";
 import { NotesActions, initialNotesState, type NotesAction, type NotesState } from "@/store/notes/slice";
 import { ProjectsActions, initialProjectsState, type ProjectsAction, type ProjectsState } from "@/store/projects/slice";
 import type { StoreSetter } from "@/store/types";
+import { readLocalDrafts } from "@/store/persistence";
 
 export interface IdentityState {
   identity: string | null;
@@ -38,17 +39,17 @@ export function createWorkspaceStore() {
       get().internal_cancelProjectRequests();
       get().internal_cancelDocumentRequests();
       get().internal_cancelConversations();
+      get().internal_cancelNotes();
       set({
         ...initialProjectsState,
         ...initialDocumentsState,
         ...initialConversationsState,
-        notes: [],
-        drafts: {},
-        notesOwner: null,
+        ...initialNotesState,
+        drafts: identity ? readLocalDrafts(identity) : {},
+        applicationUser: null,
         identity,
         identityGeneration: get().identityGeneration + 1,
       });
-      get().loadNotesForUser(identity);
     },
     setApplicationUser: (user: ApplicationUser | null) => set({ applicationUser: user }),
     resetWorkspaceForIdentity: (identity: string | null) => get().setIdentity(identity),

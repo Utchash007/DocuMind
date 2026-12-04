@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, use, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, use, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { useAuth } from "@/components/providers/auth-provider";
 import { createWorkspaceStore, type WorkspaceStore, type WorkspaceStoreApi } from "@/store/workspace-store";
@@ -18,65 +18,43 @@ function identityOf(state: { user: { id: string } | null; loading: boolean; erro
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { state } = useAuth();
   const userId = identityOf(state);
+  const profile = state.appUser;
   const [store] = useState(createWorkspaceStore);
-  const lastIdentity = useRef<string | null | undefined>(undefined);
-  const onboarded = useRef(true);
 
-  useEffect(() => {
-    if (lastIdentity.current === undefined) {
-      lastIdentity.current = userId;
-      return;
-    }
-    if (lastIdentity.current !== userId) {
-      lastIdentity.current = userId;
-      store.getState().setIdentity(userId);
-    }
-  }, [store, userId]);
-
-  // Initial identity (mount with an already-signed-in user).
-  useEffect(() => {
-    if (userId && !store.getState().identity) {
-      store.getState().setIdentity(userId);
-    }
+  // Clear the previous account's cache before a newly authenticated workspace can paint.
+  useLayoutEffect(() => {
+    store.getState().setIdentity(userId);
   }, [store, userId]);
 
   useEffect(() => {
-    if (!userId) {
-      store.getState().setIdentity(null);
-      return;
-    }
-    let cancelled = false;
+    if (userId) void store.getState().checkConnection();
+  }, [store, userId]);
+
+  useEffect(() => {
+    if (!userId) return;
     const controller = new AbortController();
-    // Bootstrap the internal application user (A2 /me). Fail-open for the
-    // Appwrite identity so the workspace still renders if /me is not yet
-    // deployed; 403 onboarding_required is surfaced via the store.
+    // Auth restores a fresh profile at sign-in and on focus, including after onboarding.
     void (async () => {
       try {
-        const applicationUser = await fetchApplicationUser(controller.signal);
-        if (cancelled || controller.signal.aborted) return;
-        if (store.getState().identity !== userId) return;
-        onboarded.current = applicationUser.onboardingCompleted;
+        const applicationUser = profile ?? await fetchApplicationUser(controller.signal);
+        if (controller.signal.aborted || store.getState().identity !== userId) return;
         store.getState().setApplicationUser(applicationUser);
+        if (applicationUser.onboardingCompleted) void store.getState().refreshNotes();
       } catch (error) {
-        if (cancelled || controller.signal.aborted) return;
-        if (errorCodeOf(error) === "onboarding_required") {
-          onboarded.current = false;
-          store.getState().setApplicationUser(null);
-        }
+        if (controller.signal.aborted || store.getState().identity !== userId) return;
+        if (errorCodeOf(error) === "onboarding_required") store.getState().setApplicationUser(null);
+        else void store.getState().refreshNotes();
       }
     })();
-    store.getState().checkConnection();
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [store, userId]);
+    return () => controller.abort();
+  }, [store, userId, profile]);
 
   useEffect(() => {
     return () => {
       store.getState().internal_cancelProjectRequests();
       store.getState().internal_cancelDocumentRequests();
       store.getState().internal_cancelConversations();
+      store.getState().internal_cancelNotes();
     };
   }, [store]);
 

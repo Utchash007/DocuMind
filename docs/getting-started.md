@@ -40,9 +40,12 @@ Fill in the files; if they already exist, merge the required settings.
 | --- | --- |
 | Repository-root `.env` | `DATABASE_URL`; `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `APPWRITE_API_KEY`, `APPWRITE_STORAGE_BUCKET_ID`; `CHROMA_API_KEY`, `CHROMA_TENANT`, `CHROMA_DATABASE`; `GROQ_API_KEY` |
 | Repository-root `.env` — embeddings | `DOCUMIND_EMBEDDING_PROVIDER=hf` (default), with `HF_API_KEY` or `HF_TOKEN` as the bearer token when needed; or `DOCUMIND_EMBEDDING_PROVIDER=jina` with `JINA_API_KEY` |
-| `Frontend/.env.local` | `BACKEND_URL=http://127.0.0.1:8000`, `NEXT_PUBLIC_API_BASE_URL=/api/backend`, and server-only `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `APPWRITE_API_KEY` |
+| `Frontend/.env.local` | `BACKEND_URL=http://127.0.0.1:8000` (or `CORS_ORIGIN_FROM_BACKEND`), `NEXT_PUBLIC_API_BASE_URL=/api/backend`, and server-only `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `APPWRITE_API_KEY` |
+| Repository-root `.env` — CORS | `CORS_FROM_FRONTEND=http://localhost:3000,http://127.0.0.1:3000`; add the exact deployed frontend origin when the frontend and API are hosted separately. Optional `CORS_FROM_FRONTEND_REGEX` covers dynamic hosts such as Vercel previews. |
 
 Use the same Appwrite endpoint and project in both files. The endpoint includes `/v1`, for example `https://<REGION>.cloud.appwrite.io/v1`. Next.js needs its server auth key; the backend key needs its storage permissions. Keep credentials server-side: API keys must never use a `NEXT_PUBLIC_` prefix. Public endpoint/project fallback variables are optional when the server variables are set.
+
+When the frontend and API are hosted separately, set `CORS_FROM_FRONTEND` to the exact browser origin(s) of the deployed frontend; the API authenticates with bearer JWTs, so credentials are not enabled and a wildcard is not appropriate. Add each preview hostname or use `CORS_FROM_FRONTEND_REGEX` for dynamic preview domains. On the frontend, `CORS_ORIGIN_FROM_BACKEND` names the API origin; it is the fallback for `BACKEND_URL`.
 
 The API and worker load the repository-root `.env`; existing shell variables take precedence. Alembic reads `DATABASE_URL` from the shell instead. The backend examples also contain obsolete `ENABLE_LEGACY_API` and test-runner comments; v1 routes and project test runners are retired, and these settings do not restore them.
 
@@ -92,7 +95,7 @@ export DATABASE_URL='postgresql+psycopg://user:password@host:5432/documind'
 .venv/bin/python -m alembic upgrade head
 ```
 
-For migration details, see the [Alembic environment](backend/migrations/env.md) and [schema revision](backend/migrations/versions/a1v2init0001_v2_initial_schema.md).
+The [initial revision](backend/migrations/versions/a1v2init0001_v2_initial_schema.md) creates the workspace schema; [revision `a2v2notes002`](backend/migrations/versions/a2v2notes002_project_notes.md) adds saved notes. Use the same database role for the migration and API: note access is private to the backend, with row-level security and no public client policies. SQL creates the table; the updated client transfers existing notes on each browser’s next signed-in session. See the [transfer contract](v2-contracts.md#existing-browser-notes).
 
 ## 4. Start the API, worker, and frontend
 
@@ -122,39 +125,11 @@ Open [localhost:3000/sign-in](http://localhost:3000/sign-in), sign in with an em
 
 The backend exposes [interactive docs](http://localhost:8000/docs), [ReDoc](http://localhost:8000/redoc), and [OpenAPI JSON](http://localhost:8000/openapi.json). These are direct-backend URLs; the Next.js `/api/backend` proxy does not expose the documentation routes.
 
-## 4b. Run the same stack with containers
+## 4b. Deploy the frontend to Vercel
 
-Instead of the three terminals, build the two images and run them on a shared Docker network. The repository also ships a root all-in-one `Dockerfile` for Render (Next.js, FastAPI and the worker in one container; see the README's "All-in-one image for Render" section). There is no Compose file, so build each image explicitly from the repository root:
+Local development uses the three terminals above. To host the frontend on Vercel, keep the API, worker, and PostgreSQL database on separate infrastructure, set the Vercel **Root Directory** to `Frontend`, and configure `BACKEND_URL` plus the Appwrite server variables. Vercel Web Analytics is already integrated. See [Deploy the frontend to Vercel](../README.md#deploy-the-frontend-to-vercel) for the full checklist and the platform request-size limit.
 
-```powershell
-docker network create documind
-docker build -t documind-backend -f Backend/Dockerfile Backend
-docker build -t notemind-web -f Frontend/Dockerfile Frontend
-```
-
-Apply the schema once, then start the API and worker. Neither publishes a port: both are reachable only over the shared network, as the browser-facing architecture requires.
-
-```powershell
-docker run --rm --network documind --env-file .env documind-backend alembic upgrade head
-docker run -d --name backend --network documind --env-file .env documind-backend
-docker run -d --name worker --network documind --env-file .env documind-backend python -m app.workers.pdf_worker
-```
-
-Start the frontend with its port published and `BACKEND_URL` pointing at the API container:
-
-```powershell
-docker run -d --name frontend --network documind -p 3000:3000 -e BACKEND_URL=http://backend:8000 --env-file Frontend/.env.local notemind-web
-```
-
-| Container | Address | Notes |
-| --- | --- | --- |
-| `frontend` | [localhost:3000](http://localhost:3000) | Only published port; the browser never talks to the API directly |
-| `backend` | `http://backend:8000` (container DNS) | Reachable from the frontend over the shared network only |
-| `worker` | none | Same image as the API, runs `python -m app.workers.pdf_worker` |
-
-Containers read configuration from the environment: `--env-file .env` drives the backend/worker and `Frontend/.env.local` drives the frontend — the same files the local processes use. Server-only values are injected at runtime; `NEXT_PUBLIC_*` values are baked into the frontend image at build time, so rebuild the image after changing them. A `DATABASE_URL` pointing at `localhost` or `127.0.0.1` is unreachable from inside a container; use a host name the network can resolve.
-
-To add New Relic, put the license key in `.env` (and the frontend environment) and recreate the containers:
+To add New Relic, put the license key in the runtime environment of each process:
 
 ```dotenv
 NEW_RELIC_LICENSE_KEY=<your license key>

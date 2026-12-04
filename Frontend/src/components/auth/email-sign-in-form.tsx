@@ -104,7 +104,7 @@ export function EmailSignInForm() {
         <div className="space-y-4 text-center">
           <p className="text-sm text-muted-foreground">Signed in as <span className="block break-all font-medium text-foreground">{state.user.email}</span></p>
           <Button asChild className="h-11 w-full justify-between px-4"><Link href={state.appUser && !state.appUser.onboardingCompleted ? "/onboarding" : "/"}>Continue to projects<ArrowRight /></Link></Button>
-          <p className="text-xs leading-5 text-muted-foreground">Projects are saved to your account. Editable notes stay on this device.</p>
+          <p className="text-xs leading-5 text-muted-foreground">Sign in to access your projects and saved notes on any device.</p>
         </div>
       ) : (
         <div className="space-y-4">

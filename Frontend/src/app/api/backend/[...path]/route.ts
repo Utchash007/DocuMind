@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { backendOrigin } from "@/lib/server/auth-config";
 import { AppwriteError, AuthConfigError, createSessionJwt, sameOrigin, sessionCookieName } from "@/lib/server/auth";
 import { backendRoute, validBackendQuery } from "@/lib/server/backend-routes";
 
@@ -30,7 +31,7 @@ async function proxy(request: Request, context: ProxyContext) {
     return Response.json({ code: "file_too_large", message: "Request exceeds the upload limit." }, { status: 413 });
   }
 
-  const base = (process.env.BACKEND_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
+  const base = backendOrigin();
   const timeout = AbortSignal.timeout(180_000);
   const headers = new Headers();
   for (const name of ["content-type", "range", "idempotency-key"]) {

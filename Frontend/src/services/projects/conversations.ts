@@ -1,4 +1,4 @@
-import { queryString, v2Fetch } from "@/services/v2http";
+import { collectPages, queryString, v2Fetch } from "@/services/v2http";
 import type {
   Conversation, ConversationCreateRequest, ConversationDeleteAccepted,
   ConversationUpdateRequest, CursorPageParams, Message, MessageCancelResponse,
@@ -40,17 +40,7 @@ export function listMessages(projectId: string, conversationId: string, params: 
 
 /** Paginate through all server pages in position order (deduplicated). Used by Markdown export (FE-05/MIG-05). */
 export async function fetchAllMessages(projectId: string, conversationId: string, signal?: AbortSignal, pageSize = 50): Promise<Message[]> {
-  const all: Message[] = [];
-  const seen = new Set<string>();
-  let cursor: string | null = null;
-  for (let guard = 0; guard < 100; guard += 1) {
-    const page = await listMessages(projectId, conversationId, { cursor: cursor ?? undefined, limit: pageSize, signal });
-    for (const message of page.items) {
-      if (!seen.has(message.id)) { seen.add(message.id); all.push(message); }
-    }
-    cursor = page.nextCursor;
-    if (!cursor) break;
-  }
+  const all = await collectPages((cursor) => listMessages(projectId, conversationId, { cursor: cursor ?? undefined, limit: pageSize, signal }));
   return all.toSorted((a, b) => a.position - b.position);
 }
 

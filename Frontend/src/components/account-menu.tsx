@@ -46,7 +46,7 @@ export function AccountMenu({ variant = "compact" }: { variant?: "compact" | "si
           <DropdownMenuLabel className="px-2 py-2.5">
             <span className="block truncate text-sm font-semibold text-foreground" title={label}>{label}</span>
             {state.user.name ? <span className="mt-1 block truncate font-normal">{state.user.email}</span> : null}
-            <span className="mt-1 flex items-center gap-1.5 font-normal"><HardDrive className="size-3" />Projects on server · notes on this device</span>
+            <span className="mt-1 flex items-center gap-1.5 font-normal"><HardDrive className="size-3" />Projects and notes saved to your account</span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild className="py-2"><Link href="/help"><CircleHelp />Help & getting started</Link></DropdownMenuItem>

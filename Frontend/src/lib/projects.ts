@@ -1,5 +1,5 @@
 import type {
-  Citation, Conversation, Document, Message, Project,
+  Citation, Conversation, Document, Message, Note, Project,
 } from "@/lib/api-types";
 
 export const UUID_PATTERN = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
@@ -60,17 +60,8 @@ export function citationLocation(citation: Citation): string {
   return citation.fileName ? `${citation.fileName}, page ${citation.pageNumber ?? "?"}` : `page ${citation.pageNumber ?? "?"}`;
 }
 
-// ---- Markdown export (FE-05: all server pages + local notes) ----
-
-export interface LocalNote {
-  id: string;
-  projectId: string;
-  title: string;
-  text: string;
-  citations: Citation[];
-  createdAt: string;
-  updatedAt: string;
-}
+/** Account-keyed browser snapshot written before notes moved to PostgreSQL. */
+export type LocalNote = Omit<Note, "sourceMessageId" | "revision">;
 
 function citationMarkdown(citations: Citation[] | null | undefined): string {
   const items = citations ?? [];
@@ -78,19 +69,25 @@ function citationMarkdown(citations: Citation[] | null | undefined): string {
   return items.map((citation) => `> ${citation.text}\n> — ${citationLocation(citation)}`).join("\n\n");
 }
 
-export function conversationMarkdown(project: Project, conversation: Conversation, messages: Message[], notes: LocalNote[]): string {
+function conversationSection(conversation: Conversation, messages: Message[]): string {
   const sorted = [...messages].toSorted((a, b) => a.position - b.position);
   return [
-    `# ${project.name}`,
-    conversation.title ? `## ${conversation.title}\n\nExported from DocuMind` : "Exported from DocuMind",
-    `## Conversation\n\n${sorted.map((message) => `### ${message.role === "user" ? "You" : "DocuMind"}\n\n${message.content}\n\n${citationMarkdown(message.citations)}`).join("\n\n") || "No conversation yet."}`,
-    `## Saved notes (on this device)\n\n${notes.map((note) => `### ${note.title}\n\n${note.text}\n\n${citationMarkdown(note.citations)}`).join("\n\n") || "No saved notes."}`,
+    `## ${conversation.title || "Conversation"}`,
+    sorted.map((message) => `### ${message.role === "user" ? "You" : "DocuMind"}\n\n${message.content}\n\n${citationMarkdown(message.citations)}`).join("\n\n") || "No conversation yet.",
   ].join("\n\n");
 }
 
-export function projectMarkdown(project: Project, documents: Document[], conversations: Conversation[], messagesByConversation: Record<string, Message[]>, notes: LocalNote[]): string {
+function notesSection(notes: Note[]) {
+  return `## Saved notes\n\n${notes.map((note) => `### ${note.title}\n\n${note.text}\n\n${citationMarkdown(note.citations)}`).join("\n\n") || "No saved notes."}`;
+}
+
+export function conversationMarkdown(project: Project, conversation: Conversation, messages: Message[], notes: Note[]): string {
+  return [`# ${project.name}`, "Exported from DocuMind", conversationSection(conversation, messages), notesSection(notes)].join("\n\n");
+}
+
+export function projectMarkdown(project: Project, documents: Document[], conversations: Conversation[], messagesByConversation: Record<string, Message[]>, notes: Note[]): string {
   const sections = conversations.map((conversation) =>
-    conversationMarkdown(project, conversation, messagesByConversation[conversation.id] ?? [], notes),
+    conversationSection(conversation, messagesByConversation[conversation.id] ?? []),
   );
   return [
     `# ${project.name}`,
@@ -98,6 +95,7 @@ export function projectMarkdown(project: Project, documents: Document[], convers
     project.description ? `${project.description}\n` : "",
     `## Sources\n\n${documents.map((document) => `- ${document.fileName} (${documentStatusLabel(document.status)})`).join("\n") || "No sources added."}`,
     sections.join("\n\n---\n\n") || "## Conversation\n\nNo conversations yet.",
+    notesSection(notes),
   ].join("\n\n");
 }
 

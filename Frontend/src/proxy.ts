@@ -8,7 +8,7 @@ import { appwriteProjectId, sessionCookieName } from "@/lib/server/auth-config";
  * dependencies -- cookie presence alone never authorizes anything.
  */
 const PUBLIC_PATHS = ["/sign-in", "/help"];
-const PUBLIC_PREFIXES = ["/api/auth", "/_next/static", "/_next/image", "/_next/data"];
+const PUBLIC_PREFIXES = ["/api/auth", "/_next/static", "/_next/image", "/_next/data", "/_vercel"];
 const PUBLIC_EXACT = ["/favicon.ico", "/icon.svg", "/health", "/api/backend/health"];
 
 export function proxy(request: NextRequest) {
@@ -45,7 +45,8 @@ export const config = {
      * - api/auth (server auth lifecycle)
      * - _next/static, _next/image (static files)
      * - favicon.ico (metadata files)
+     * - _vercel (platform analytics and internal routes)
      */
-    "/((?!_next/static|_next/image|favicon.ico|api/auth).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/auth|_vercel).*)",
   ],
 };

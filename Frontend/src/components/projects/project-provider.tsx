@@ -1,13 +1,13 @@
 "use client";
 
 import { createContext, use, useState, type ReactNode } from "react";
-import type { Project } from "@/lib/api-types";
+import type { Note, Project } from "@/lib/api-types";
 import { projectScope } from "@/lib/projects";
 
 export type ProjectPanel =
   | { kind: "upload" | "guide" | "export" | "rename" | "delete" }
   | { kind: "document"; documentId: string }
-  | { kind: "note"; id?: string }
+  | { kind: "note"; original?: Note }
   | { kind: "conversation-create" }
   | { kind: "conversation-rename"; conversationId: string }
   | { kind: "conversation-delete"; conversationId: string };
