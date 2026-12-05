@@ -43,7 +43,7 @@ npm run start
 3. Register the Vercel production hostname as an Appwrite **Web** platform and add it to the backend's `CORS_FROM_FRONTEND`. For preview deployments, register each hostname or set the backend's `CORS_FROM_FRONTEND_REGEX` (for example `^https://[a-z0-9-]+\.vercel\.app$`).
 4. Deploy, then enable **Web Analytics** in the Vercel project's Analytics tab. The tracking component is integrated in `src/app/layout.tsx` through `VercelAnalytics` and filters `/api/backend/` upload/download URLs; it is inert locally and does not change the platform's 4.5 MB function request-body cap.
 
-The API, PDF worker, PostgreSQL database, and Chroma index are not hosted by this Vercel project. Vercel Functions cap request bodies at **4.5 MB** by default (20 MiB is an opt-in beta), so PDFs above that limit cannot pass through `/api/backend`; supporting the full 25 MiB budget requires a direct-to-backend upload flow. Chat, notes, exports, and smaller PDFs work through the proxy.
+The API, PDF worker, PostgreSQL database, and Chroma index are not hosted by this Vercel project. The repository's `Backend/scripts/start-render.sh` can run the API and worker together on one free Render web service; see [Deploy the API and worker on Render](../README.md#deploy-the-api-and-worker-on-render-free-plan). Vercel Functions cap request bodies at **4.5 MB** by default (20 MiB is an opt-in beta), so PDFs above that limit cannot pass through `/api/backend`; supporting the full 25 MiB budget requires a direct-to-backend upload flow. Chat, notes, exports, and smaller PDFs work through the proxy.
 
 ### Appwrite email-code authentication
 

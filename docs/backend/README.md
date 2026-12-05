@@ -78,6 +78,8 @@ Use the existing backend virtual environment. Run from `Backend/`, in separate t
 .\.venv\Scripts\python.exe -m app.workers.pdf_worker
 ```
 
+On Render's free plan there is no background-worker service, so [`Backend/scripts/start-render.sh`](../../Backend/scripts/start-render.sh) starts both commands in one web service (`bash scripts/start-render.sh`, `Root Directory: Backend`, health check `/health`). It defaults the worker to concurrency 1 and can run `alembic upgrade head` when `DOCUMIND_RUN_MIGRATIONS_ON_START=1` is set. See [getting started](../getting-started.md#4c-deploy-the-api-and-worker-on-render-free-plan).
+
 | Settings | Consumer |
 | --- | --- |
 | `DATABASE_URL` | API/worker PostgreSQL sessions; Alembic reads shell configuration |

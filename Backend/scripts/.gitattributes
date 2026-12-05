@@ -1,0 +1,3 @@
+# Render runs this entry point with bash on Linux; keep line endings LF even
+# when the repository is edited on Windows.
+*.sh text eol=lf

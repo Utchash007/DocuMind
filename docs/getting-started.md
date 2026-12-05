@@ -127,7 +127,7 @@ The backend exposes [interactive docs](http://localhost:8000/docs), [ReDoc](http
 
 ## 4b. Deploy the frontend to Vercel
 
-Local development uses the three terminals above. To host the frontend on Vercel, keep the API, worker, and PostgreSQL database on separate infrastructure, set the Vercel **Root Directory** to `Frontend`, and configure `BACKEND_URL` plus the Appwrite server variables. Vercel Web Analytics is already integrated. See [Deploy the frontend to Vercel](../README.md#deploy-the-frontend-to-vercel) for the full checklist and the platform request-size limit.
+Local development uses the three terminals above. To host the frontend on Vercel, keep the API, worker, and PostgreSQL database on long-lived infrastructure (the [Render free-plan service](#4c-deploy-the-api-and-worker-on-render-free-plan) runs the API and worker together), set the Vercel **Root Directory** to `Frontend`, and configure `BACKEND_URL` plus the Appwrite server variables. Vercel Web Analytics is already integrated. See [Deploy the frontend to Vercel](../README.md#deploy-the-frontend-to-vercel) for the full checklist and the platform request-size limit.
 
 To add New Relic, put the license key in the runtime environment of each process:
 
@@ -137,6 +137,45 @@ NEW_RELIC_ENVIRONMENT=development
 ```
 
 The agents stay off while the key is empty. With a key set, the API, the worker, and the Next.js server report to New Relic, and the trace context is propagated across the internal proxy.
+
+## 4c. Deploy the API and worker on Render (free plan)
+
+Render's free plan can run code only as a web service; background workers and cron jobs require a paid instance. The repository includes `Backend/scripts/start-render.sh`, which starts the FastAPI API and `python -m app.workers.pdf_worker` in the same free web service. The worker still claims durable jobs from PostgreSQL, so a restart or free-tier spin-down delays work without losing it.
+
+Create a Render **Web Service** from this repository:
+
+| Setting | Value |
+| --- | --- |
+| Root Directory | `Backend` |
+| Build Command | `pip install -r requirements.txt` |
+| Start Command | `bash scripts/start-render.sh` |
+| Health Check Path | `/health` |
+| Instance Type | Free |
+
+Add the same backend settings you use locally (see [step 1](#1-configure-services)), plus:
+
+| Variable | Value |
+| --- | --- |
+| `CORS_FROM_FRONTEND` | Your exact Vercel origin, for example `https://your-app.vercel.app`; comma-separated for more origins |
+| `PYTHON_VERSION` | `3.12.8` (do not rely on the platform default) |
+| `DOCUMIND_WORKER_CONCURRENCY` | `1` to keep one PDF in flight on the 512 MB free instance |
+| `DOCUMIND_RUN_MIGRATIONS_ON_START` | `1` for the first deploy so the script runs `alembic upgrade head`; remove it afterward |
+
+Use the direct or session-mode PostgreSQL connection string for `DATABASE_URL` (for example on Supabase or Neon), not a transaction-mode pooler, so SQLAlchemy and Alembic keep a stable connection.
+
+Free services have no pre-deploy command or shell, which is why the script applies the optional migration on boot. You can instead run [step 3](#3-apply-the-database-schema) from your machine against the same `DATABASE_URL` before deploying.
+
+In Vercel, set `BACKEND_URL=https://<your-service>.onrender.com` and redeploy. Also register the Vercel hostname as an Appwrite Web platform and make sure the backend's `CORS_FROM_FRONTEND` contains that exact origin.
+
+Free-tier behavior:
+
+- The service sleeps after 15 minutes without inbound traffic. The frontend polls `GET /jobs/{jobId}` while a PDF is processing, which keeps it awake; closing the tab can pause indexing until the next visit.
+- A cold start takes about a minute.
+- The free instance has roughly 512 MB and less than one CPU. Keep `DOCUMIND_WORKER_CONCURRENCY=1`; large PDFs may still exhaust it.
+- Render may suspend a free service that generates an unusually high volume of outbound traffic. Indexing downloads from Appwrite and calls Chroma and the embedding provider, so watch the service status under load.
+- The monthly allowance covers about one always-on service. Render's free PostgreSQL expires 30 days after creation (with a 14-day grace period), so use a free Supabase/Neon database or a paid database by setting `DATABASE_URL`.
+- When you outgrow the free instance, move the worker to a paid Render Background Worker (`python -m app.workers.pdf_worker`) and run only `uvicorn app.main:app --host 0.0.0.0 --port $PORT` in the web service.
+- The Vercel proxy limit still applies: uploads above 4.5 MB need the direct-to-backend flow described in [Deploy the frontend to Vercel](../README.md#deploy-the-frontend-to-vercel).
 
 ## Check startup and troubleshoot
 

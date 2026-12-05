@@ -47,7 +47,7 @@ Once running, open [localhost:3000](http://localhost:3000). Interactive API docu
 
 ## Deploy the frontend to Vercel
 
-The frontend deploys as a standard Next.js app on Vercel. The FastAPI API, PDF worker, PostgreSQL database, and Chroma index are long-lived services and must be hosted separately; Vercel runs the Next.js server and its route handlers only.
+The frontend deploys as a standard Next.js app on Vercel. The FastAPI API, PDF worker, PostgreSQL database, and Chroma index are long-lived services and must be hosted outside Vercel; Vercel runs the Next.js server and its route handlers only.
 
 1. Import the repository in Vercel and set the project **Root Directory** to `Frontend` (framework preset: Next.js, build command `npm run build`).
 2. Add the frontend environment variables from [`Frontend/.env.example`](Frontend/.env.example). At minimum:
@@ -58,6 +58,25 @@ The frontend deploys as a standard Next.js app on Vercel. The FastAPI API, PDF w
 4. Deploy, then open the project's **Analytics** tab in Vercel and click **Enable** for [Vercel Web Analytics](https://vercel.com/analytics). The tracking component is wired through `VercelAnalytics` in the root layout and filters `/api/backend/` upload/download URLs; it stays inert during local development. This filter affects telemetry only and does not change the 4.5 MB function request-body cap below.
 
 Vercel Functions accept request bodies up to **4.5 MB** by default (20 MiB is an opt-in public beta for Node.js functions), while NoteMind accepts PDFs up to **25 MiB** through the Next.js proxy. PDFs above the platform limit return `413 FUNCTION_PAYLOAD_TOO_LARGE`; supporting them needs a direct-to-backend upload flow, which is a backend change. Smaller PDFs, chat, notes, and exports are unaffected.
+
+## Deploy the API and worker on Render (free plan)
+
+Render's free plan can run code only as a web service; background workers and cron jobs require a paid instance. [`Backend/scripts/start-render.sh`](Backend/scripts/start-render.sh) runs the FastAPI API and the durable PDF worker in one free web service. PostgreSQL remains the job queue, so a free-tier spin-down or restart only delays processing instead of losing accepted work.
+
+1. Create a Render **Web Service** from this repository and set:
+   - **Root Directory:** `Backend`
+   - **Build Command:** `pip install -r requirements.txt`
+   - **Start Command:** `bash scripts/start-render.sh`
+   - **Health Check Path:** `/health`
+   - **Instance Type:** Free
+2. Add the backend environment variables from [`Backend/.env.example`](Backend/.env.example): `DATABASE_URL`, the Appwrite settings, Chroma settings, `GROQ_API_KEY`, and the embedding provider credentials. Also set:
+   - `CORS_FROM_FRONTEND=https://<your-app>.vercel.app` (comma-separated for more origins);
+   - `PYTHON_VERSION=3.12.8`;
+   - `DOCUMIND_WORKER_CONCURRENCY=1` for the free 512 MB instance;
+   - `DOCUMIND_RUN_MIGRATIONS_ON_START=1` on the first deploy to apply `alembic upgrade head`, then remove it (free instances have no pre-deploy command or shell).
+3. Set `BACKEND_URL=https://<your-service>.onrender.com` in the Vercel project and redeploy.
+
+The script defaults the worker to one in-flight PDF and forces the API to bind `0.0.0.0:$PORT`. If either process exits, the service exits so Render restarts both together. A free service sleeps after 15 minutes without inbound traffic: the frontend's job polling keeps it awake while a PDF is processing, but closing the tab can pause indexing until the next visit, and a cold start takes about a minute. Render's free allowance covers roughly one always-on service. Render's free PostgreSQL expires 30 days after creation (with a 14-day grace period), so use a free Supabase/Neon database or a paid one by setting `DATABASE_URL`. When traffic outgrows the free instance, split the worker into a paid Render Background Worker (`python -m app.workers.pdf_worker`) and run only `uvicorn app.main:app` in the web service. The 4.5 MB Vercel proxy limit above still applies to uploads.
 
 ## New Relic
 
@@ -132,12 +151,13 @@ The application is **v2-only**. Filename-based APIs, v1 browser imports, and `/n
 
 ## Documentation and code map
 
-The repository keeps `Backend/`, `Frontend/`, `docs/`, `README.md`, and `.gitignore` at the root. Other root files and folders are local-only and ignored by Git. Vercel deploys only `Frontend/`; the API, worker, and database run on separate infrastructure.
+The repository keeps `Backend/`, `Frontend/`, `docs/`, `README.md`, and `.gitignore` at the root. Other root files and folders are local-only and ignored by Git. Vercel deploys only `Frontend/`; the API and worker can share one free Render web service, and PostgreSQL runs on either Render or another managed host.
 
 | Start here | What you'll find |
 | --- | --- |
 | [Local setup](docs/getting-started.md) | Service configuration, installation, startup, troubleshooting, and an API request example |
 | [Vercel deployment](#deploy-the-frontend-to-vercel) | Frontend hosting, environment variables, Appwrite hostname, and analytics |
+| [Render free plan](#deploy-the-api-and-worker-on-render-free-plan) | One free web service running the API and PDF worker |
 | [Frontend guide](Frontend/README.md) | Authentication, routes, interactions, state, and frontend verification |
 | [Backend reference](docs/backend/README.md) | Per-file and per-function explanations with numbered Python source |
 | [HTTP handlers](docs/backend/README.md#architecture-and-suggested-reading-order) and [TypeScript API types](Frontend/src/lib/api-types.ts) | Resource endpoints, response shapes, and ownership boundaries |
