@@ -69,12 +69,16 @@ Render's free plan can run code only as a web service; background workers and cr
    - **Start Command:** `bash scripts/start-render.sh`
    - **Health Check Path:** `/health`
    - **Instance Type:** Free
+
+   [`render.yaml`](render.yaml) encodes the same settings. Applying it as a Render Blueprint (`New > Blueprint`) updates the matching service in place, or you can edit the fields above on the service's **Settings** page. Change `name` in the file if your service is not called `backend`.
 2. Add the backend environment variables from [`Backend/.env.example`](Backend/.env.example): `DATABASE_URL`, the Appwrite settings, Chroma settings, `GROQ_API_KEY`, and the embedding provider credentials. Also set:
    - `CORS_FROM_FRONTEND=https://<your-app>.vercel.app` (comma-separated for more origins);
    - `PYTHON_VERSION=3.12.8`;
    - `DOCUMIND_WORKER_CONCURRENCY=1` for the free 512 MB instance;
    - `DOCUMIND_RUN_MIGRATIONS_ON_START=1` on the first deploy to apply `alembic upgrade head`, then remove it (free instances have no pre-deploy command or shell).
 3. Set `BACKEND_URL=https://<your-service>.onrender.com` in the Vercel project and redeploy.
+
+If a deploy fails with **“No open ports detected on 0.0.0.0”**, the service is still running `uvicorn app.main:app --port 8000 --reload`. That command is for local development: it listens on `127.0.0.1:8000`, while Render forwards traffic to `$PORT` (default `10000`) on `0.0.0.0`. Set the Start Command to `bash scripts/start-render.sh`, save the setting, and redeploy; the successful log shows `Uvicorn running on http://0.0.0.0:10000`. Do not set `PORT` yourself — Render provides it.
 
 The script defaults the worker to one in-flight PDF and forces the API to bind `0.0.0.0:$PORT`. If either process exits, the service exits so Render restarts both together. A free service sleeps after 15 minutes without inbound traffic: the frontend's job polling keeps it awake while a PDF is processing, but closing the tab can pause indexing until the next visit, and a cold start takes about a minute. Render's free allowance covers roughly one always-on service. Render's free PostgreSQL expires 30 days after creation (with a 14-day grace period), so use a free Supabase/Neon database or a paid one by setting `DATABASE_URL`. When traffic outgrows the free instance, split the worker into a paid Render Background Worker (`python -m app.workers.pdf_worker`) and run only `uvicorn app.main:app` in the web service. The 4.5 MB Vercel proxy limit above still applies to uploads.
 

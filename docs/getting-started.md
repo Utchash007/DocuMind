@@ -152,6 +152,8 @@ Create a Render **Web Service** from this repository:
 | Health Check Path | `/health` |
 | Instance Type | Free |
 
+[`render.yaml`](../render.yaml) encodes these fields. Apply it with **New > Blueprint** in Render and it updates the service whose `name` matches; otherwise edit the settings above directly. Set `PORT` yourself only if you also pass it to the script — Render already provides it (default `10000`).
+
 Add the same backend settings you use locally (see [step 1](#1-configure-services)), plus:
 
 | Variable | Value |
@@ -186,6 +188,7 @@ Visit [localhost:8000/health](http://localhost:8000/health). It returns `status:
 | Sign-in is unavailable | Server Appwrite endpoint/project/key in `Frontend/.env.local`, Email OTP, and the registered browser hostname; restart Next.js after changing configuration |
 | Workspace requests fail | FastAPI is running, `BACKEND_URL` points to it, both servers use the same Appwrite project, and the database schema is applied |
 | A PDF stays pending | The worker is running with the same database, bucket, and provider settings as the API |
+| Render reports “No open ports detected” | The Start Command is still `uvicorn app.main:app --port 8000 --reload`, which listens on `127.0.0.1:8000`. Save the Start Command as `bash scripts/start-render.sh` on **Settings**, then redeploy; that script binds `0.0.0.0:$PORT` and omits `--reload`. Redeploying without saving reuses the old command |
 | A PDF is rejected | It contains extractable text and is within 25 MiB / 200 pages; scanned image-only PDFs need OCR outside this app |
 | Indexing or answers fail | Worker/API logs and the configured embedding, Chroma, and Groq access; provider outages are surfaced rather than replaced with mock results |
 
