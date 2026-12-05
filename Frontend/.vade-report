@@ -1,61 +1,45 @@
-# Vercel Web Analytics Configuration Report
+# Vercel Speed Insights Installation
 
-## Summary
-Verified and confirmed that Vercel Web Analytics is properly installed and configured for this Next.js project.
-
-## Findings
-The project **already has Vercel Web Analytics fully installed and configured** according to the latest official documentation from https://vercel.com/docs/analytics/quickstart.
-
-## Current Implementation
-
-### 1. Package Installation
-- `@vercel/analytics@2.0.1` is listed in `package.json` dependencies
-- Package is properly installed via `npm install`
-
-### 2. Analytics Component Integration
-The Analytics component is integrated following Next.js App Router best practices:
-
-**File: `src/app/layout.tsx`**
-- Imports the custom `VercelAnalytics` wrapper component
-- Renders `<VercelAnalytics />` at the bottom of the body tag in the root layout
-- This ensures analytics tracking is active across all pages
-
-**File: `src/components/providers/vercel-analytics.tsx`**
-- Creates a client-side boundary for the Analytics component
-- Imports `Analytics` from `@vercel/analytics/next`
-- Implements custom `beforeSend` filtering logic
-- Uses `"use client"` directive as required for client-side tracking
-
-### 3. Custom Analytics Configuration
-**File: `src/lib/analytics.ts`**
-- Implements a `beforeSend` function to filter analytics events
-- Excludes `/api/backend/...` paths from analytics tracking
-- Prevents PDF preview/download proxy traffic from being counted as page views
-- This is a smart implementation that keeps backend proxy traffic out of analytics
-
-## Implementation Quality
-The existing implementation follows Vercel's official documentation and includes:
-✅ Correct package installation (`@vercel/analytics`)
-✅ Proper framework-specific setup for Next.js App Router
-✅ Analytics component placed in root layout for site-wide tracking
-✅ Client-side boundary properly established
-✅ Custom event filtering for cleaner analytics data
-✅ Well-documented code with clear comments
+Successfully installed and configured Vercel Speed Insights for the DocuMind Next.js project.
 
 ## Changes Made
-- Updated `package-lock.json` by running `npm install` to ensure dependencies are properly locked
 
-## Testing Results
-✅ **Dependencies Installed**: All packages including `@vercel/analytics@2.0.1` installed successfully
-✅ **Linter Pass**: `npm run lint` completed with no errors
-✅ **Build Success**: `npm run build` completed successfully with no errors
-✅ **TypeScript Compilation**: All TypeScript checks passed
+### 1. Package Installation
+- **Added**: `@vercel/speed-insights` v2.1.1 to dependencies
+- **Updated**: `package.json` and `package-lock.json`
+
+### 2. Created Component
+- **Created**: `Frontend/src/components/providers/vercel-speed-insights.tsx`
+  - Client component wrapper for `SpeedInsights` from `@vercel/speed-insights/next`
+  - Follows the same pattern as the existing `VercelAnalytics` component
+  - Includes proper documentation comment explaining the client boundary pattern
+
+### 3. Updated Root Layout
+- **Modified**: `Frontend/src/app/layout.tsx`
+  - Added import for `VercelSpeedInsights` component
+  - Added `<VercelSpeedInsights />` component inside the `<body>` tag, alongside the existing `<VercelAnalytics />` component
+  - Preserves all existing functionality and code structure
+
+## Implementation Details
+
+The implementation follows the official Vercel Speed Insights documentation (retrieved from https://vercel.com/docs/speed-insights/quickstart) and maintains consistency with the project's existing patterns:
+
+1. **Client Component Pattern**: Speed Insights requires a client component since it needs to run in the browser. Following the existing pattern used for Vercel Analytics, I created a dedicated client component wrapper.
+
+2. **Placement**: The `<VercelSpeedInsights />` component is placed at the end of the body in the root layout, ensuring it tracks performance across the entire application.
+
+3. **Framework Compatibility**: Used the Next.js-specific import path (`@vercel/speed-insights/next`) which provides seamless integration with Next.js App Router.
+
+## Verification
+
+✅ Build completed successfully with no errors
+✅ Linter passed with no warnings
+✅ TypeScript compilation successful
+✅ All existing functionality preserved
 
 ## Next Steps
-To start collecting analytics data:
-1. Enable Web Analytics in the Vercel dashboard (Analytics section)
-2. Deploy the application to Vercel using `vercel deploy`
-3. Analytics data will appear in the Vercel dashboard after deployment
 
-## Notes
-This project has an excellent analytics setup that goes beyond the basic implementation by adding custom filtering to exclude backend proxy traffic. The implementation is production-ready and follows all current best practices.
+After deployment to Vercel:
+- Speed Insights will automatically begin collecting performance metrics
+- Data will be visible in the Vercel dashboard under "Speed Insights"
+- The tracking script will be available at `/_vercel/speed-insights/*` routes
