@@ -92,9 +92,9 @@ function ProjectShell({ readyDocumentCount }: { readyDocumentCount: number }) {
         <SheetContent side="left" className="gap-0 p-0 data-[side=left]:w-[min(320px,90vw)]" onCloseAutoFocus={(event) => { if (state.panel) event.preventDefault(); }}>
           <SheetTitle className="sr-only">Project navigation</SheetTitle>
           <SheetDescription className="sr-only">Conversations, sources, saved notes, and project guide.</SheetDescription>
-          <ProjectSidebar />
+          <ProjectSidebar inDrawer />
         </SheetContent>
-        <main id="main-content" className="flex min-w-0 flex-1 flex-col"><ProjectHeader /><ConversationChat readyDocumentCount={readyDocumentCount} onOpenCitation={openCitation} /></main>
+        <main id="main-content" className="flex min-w-0 flex-1 flex-col"><ProjectHeader isReaderOpen={Boolean(active)} /><ConversationChat readyDocumentCount={readyDocumentCount} onOpenCitation={openCitation} /></main>
         {active && <PdfCitationReader key={scope} projectId={state.projectId} citation={active.citation} jump={active.jump} onClose={closeCitation} />}
         <ProjectDialogs />
       </div>

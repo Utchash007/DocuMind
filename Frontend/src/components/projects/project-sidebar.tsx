@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 
-export function ProjectSidebar() {
+export function ProjectSidebar({ inDrawer = false }: { inDrawer?: boolean }) {
   const sectionId = useId();
   const { state: { project }, actions } = useProject();
   const identity = useWorkspace((state) => state.identity);
@@ -41,7 +41,7 @@ export function ProjectSidebar() {
     <div className="flex h-full min-h-0 flex-col bg-sidebar text-sidebar-foreground">
       <div className="flex h-[76px] shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-5">
         <Brand />
-        <Button variant="ghost" size="icon-sm" className="hidden text-muted-foreground lg:inline-flex" aria-label="Collapse sidebar" onClick={() => actions.setSidebarCollapsed(true)}><PanelLeftClose /></Button>
+        {!inDrawer && <Button variant="ghost" size="icon-sm" className="hidden text-muted-foreground lg:inline-flex" aria-label="Collapse sidebar" onClick={() => actions.setSidebarCollapsed(true)}><PanelLeftClose /></Button>}
       </div>
       <div className="flex-1 overflow-y-auto px-4 pt-4 pb-6">
         <Button asChild variant="ghost" size="sm" className="mb-5 w-full justify-start text-xs font-normal text-muted-foreground"><Link href="/"><ArrowLeft className="size-3.5" />All projects</Link></Button>

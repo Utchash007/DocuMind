@@ -9,15 +9,15 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-export function ProjectHeader() {
+export function ProjectHeader({ isReaderOpen }: { isReaderOpen: boolean }) {
   const { state: { project, sidebarCollapsed }, actions } = useProject();
   const storageError = useWorkspace((state) => state.storageError || state.notesError || state.transferError);
   const pending = useWorkspace((state) => state.notesStatus === "loading" || Object.values(state.pendingByScope).some(Boolean));
   return (
     <header className="flex h-[76px] shrink-0 items-center justify-between gap-2 border-b bg-card/45 px-4 sm:gap-4 sm:px-7">
       <div className="flex min-w-0 items-center gap-2.5">
-        <SheetTrigger asChild><Button variant="ghost" size="icon" className="shrink-0 lg:hidden" data-dialog-return-focus aria-label="Open project sidebar"><Menu /></Button></SheetTrigger>
-        {sidebarCollapsed ? <Button variant="ghost" size="icon" className="hidden shrink-0 lg:inline-flex" aria-label="Expand sidebar" onClick={() => actions.setSidebarCollapsed(false)}><PanelLeftOpen /></Button> : null}
+        <SheetTrigger asChild><Button variant="ghost" size={isReaderOpen ? "sm" : "icon"} className={isReaderOpen ? "shrink-0 gap-1.5 2xl:hidden" : "shrink-0 lg:hidden"} data-dialog-return-focus aria-label="Open project navigation and sources"><Menu />{isReaderOpen && <span className="hidden sm:inline">Sources</span>}</Button></SheetTrigger>
+        {sidebarCollapsed ? <Button variant="ghost" size="icon" className={isReaderOpen ? "hidden shrink-0 2xl:inline-flex" : "hidden shrink-0 lg:inline-flex"} aria-label="Expand sidebar" onClick={() => actions.setSidebarCollapsed(false)}><PanelLeftOpen /></Button> : null}
         <h1 className="truncate text-sm font-medium" title={project.name}><span className="mr-1.5 hidden font-normal text-muted-foreground md:inline">Project:</span>{project.name}</h1>
       </div>
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
