@@ -1,3 +1,12 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · redesign: polish
+ * nav: kept shell · signature: answer checked against the cited PDF page, kept · states: loading, error with retry, empty only when ready
+ * paper: oklch(0.9745 0.0079 253.8524) · accent: oklch(0.2038 0.0264 260.9332) · display: ui-sans-serif · body: ui-sans-serif
+ * axes: light/grotesk-sans/cool · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P6 H6 E4 S5 R5 V5 · weakest: E, failed loads read as empty states and one tap could delete; added confirmations, per-list error and retry states, pagination, and resumed processing polls */
+/* Hallmark · dismissed 48 · the .dark block is a declared theme block beside :root here, and the scanner only tokenises :root custom properties */
+/* Hallmark · dismissed 7b · the black shadow token feeds only translucent shadow layers in the token block, never a solid surface colour */
+/* Hallmark · dismissed 29 · both scrims sit behind real modal dialogs and sheets that trap focus, so the translucent blur is elevation over a page, not a glass surface */
+/* Hallmark · dismissed 49 · the flagged buttons pair a short heading with a description that must wrap at narrow widths, and the heading itself stays visible */
 @import "tailwindcss";
 @import "tw-animate-css";
 
@@ -158,8 +167,8 @@ body {
   --accent-foreground: oklch(0.2038 0.0264 260.9332);
   --destructive: oklch(0.5770 0.2450 27.3250);
   --border: oklch(0.9013 0.0156 257.2001);
-  --input: oklch(0.9013 0.0156 257.2001);
-  --ring: oklch(0.6503 0.0220 257.4949);
+  --input: oklch(0.62 0.0220 257.4949);
+  --ring: oklch(0.6 0.0220 257.4949);
   --chart-1: oklch(0.8100 0.1000 252);
   --chart-2: oklch(0.6200 0.1900 260);
   --chart-3: oklch(0.5500 0.2200 263);
@@ -173,7 +182,7 @@ body {
   --sidebar-accent: oklch(0.9442 0.0137 258.3455);
   --sidebar-accent-foreground: oklch(0.2038 0.0264 260.9332);
   --sidebar-border: oklch(0.9013 0.0156 257.2001);
-  --sidebar-ring: oklch(0.6503 0.0220 257.4949);
+  --sidebar-ring: oklch(0.6 0.0220 257.4949);
   --destructive-foreground: oklch(1 0 0);
   --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
@@ -214,7 +223,7 @@ body {
   --accent-foreground: oklch(0.9392 0.0101 238.5151);
   --destructive: oklch(0.7040 0.1910 22.2160);
   --border: oklch(0.3299 0.0322 257.6775);
-  --input: oklch(0.3205 0.0336 253.9373);
+  --input: oklch(0.5805 0.0297 251.8232);
   --ring: oklch(0.5805 0.0297 251.8232);
   --chart-1: oklch(0.8100 0.1000 252);
   --chart-2: oklch(0.6200 0.1900 260);
@@ -259,9 +268,13 @@ body {
   body {
     @apply bg-background text-foreground;
     letter-spacing: var(--tracking-normal);
+    overflow-x: clip;
+    caret-color: var(--ring);
   }
   html {
     @apply font-sans;
+    overflow-x: clip;
+    scrollbar-color: var(--input) transparent;
   }
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]) {

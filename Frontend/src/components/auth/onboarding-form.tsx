@@ -6,6 +6,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Loader2 } from "lucide-react";
 import type { ApplicationUser } from "@/lib/api-types";
 import { authErrorMessage, updateProfile } from "@/services/auth/auth";
+import { safeNextPath } from "@/lib/projects";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +18,7 @@ function todayIso() {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
-export function OnboardingForm({ appUser }: { appUser: ApplicationUser }) {
+export function OnboardingForm({ appUser, next }: { appUser: ApplicationUser; next?: string }) {
   const { actions } = useAuth();
   const router = useRouter();
   const [name, setName] = useState(appUser.name ?? "");
@@ -51,7 +52,7 @@ export function OnboardingForm({ appUser }: { appUser: ApplicationUser }) {
       const updated = await updateProfile(name.trim(), dateOfBirth);
       if (!updated.onboardingCompleted) throw new Error("Could not complete your profile. Please try again.");
       await actions.refreshSession();
-      router.replace("/");
+      router.replace(safeNextPath(next) ?? "/");
     } catch (cause) {
       setError(authErrorMessage(cause));
       nameRef.current?.focus();
@@ -120,7 +121,7 @@ export function OnboardingForm({ appUser }: { appUser: ApplicationUser }) {
         {fieldError.dateOfBirth ? <p id="onboarding-dob-error" role="alert" className="mt-1 text-xs text-destructive">{fieldError.dateOfBirth}</p> : null}
       </div>
       {error ? <p role="alert" className="text-sm leading-5 text-destructive">{error}</p> : null}
-      <Button type="submit" disabled={pending} className="h-11 w-full">{pending ? <Loader2 className="animate-spin" /> : <ArrowRight />}{pending ? "Saving..." : "Continue to your workspace"}</Button>
+      <Button type="submit" disabled={pending} className="h-11 w-full">{pending ? <Loader2 className="animate-spin" /> : <ArrowRight />}{pending ? "Saving…" : "Continue to your workspace"}</Button>
       <div className="flex items-center justify-center">
         <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => { void signOut(); }} className="text-xs">Sign out</Button>
       </div>

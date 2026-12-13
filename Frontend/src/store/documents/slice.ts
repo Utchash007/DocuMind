@@ -49,6 +49,9 @@ export class DocumentsActions {
   readonly #pollTimers = new Map<string, ReturnType<typeof setTimeout>>();
   readonly #pollAttempts = new Map<string, number>();
   readonly #pollControllers = new Map<string, AbortController>();
+  readonly #documentPollTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  readonly #documentPollAttempts = new Map<string, number>();
+  readonly #documentPollControllers = new Map<string, AbortController>();
   readonly #uploadControllers = new Set<AbortController>();
 
   constructor(set: StoreSetter<WorkspaceStore>, get: () => WorkspaceStore) {
@@ -76,25 +79,43 @@ export class DocumentsActions {
     this.#set((state) => ({
       documentsByScope: documentsReducer(state.documentsByScope, { type: "set-loading", scope }),
     }));
+    let fetchedItems: Document[] | null = null;
+    let fetchedCursor: string | null = null;
+    let pendingCursor: string | undefined;
     try {
-      const page = await listDocuments(projectId, { cursor: options.cursor, limit: 50, signal: controller.signal });
-      if (!this.#current(identity.generation) || controller.signal.aborted) return;
-      const items = options.reset || !options.cursor ? page.items : [...(previous?.items ?? []), ...page.items.filter((item) => !(previous?.items ?? []).some((existing) => existing.id === item.id))];
+      let items: Document[] = options.reset || !options.cursor ? [] : [...(previous?.items ?? [])];
+      let cursor = options.cursor;
+      for (;;) {
+        pendingCursor = cursor;
+        const page = await listDocuments(projectId, { cursor, limit: 50, signal: controller.signal });
+        if (!this.#current(identity.generation) || controller.signal.aborted) return;
+        const seen = new Set(items.map((item) => item.id));
+        items = [...items, ...page.items.filter((item) => !seen.has(item.id))];
+        fetchedItems = items;
+        fetchedCursor = page.nextCursor;
+        // On a fresh load, readiness must be resolved across the project: keep
+        // fetching pages until a ready source is found or pages run out.
+        const needsReadySearch = !options.cursor && !items.some((item) => item.status === "Completed");
+        if (!page.nextCursor || !needsReadySearch) break;
+        cursor = page.nextCursor;
+      }
       this.#set((state) => ({
-        documentsByScope: documentsReducer(state.documentsByScope, { type: "set-page", scope, page: { items, nextCursor: page.nextCursor, status: "ready", error: null } }),
+        documentsByScope: documentsReducer(state.documentsByScope, { type: "set-page", scope, page: { items, nextCursor: fetchedCursor, status: "ready", error: null } }),
         connectionStatus: "connected",
       }));
-      for (const document of page.items) {
-        if (!TERMINAL_DOCUMENT.has(document.status) && document.id) {
-          // Ensure a job poll is running for pending documents when we know a job id.
-          void document;
-        }
-      }
+      this.#resumeDocumentPolls(projectId, items);
     } catch (error) {
       if (!this.#current(identity.generation) || controller.signal.aborted) return;
-      this.#set((state) => ({
-        documentsByScope: documentsReducer(state.documentsByScope, { type: "set-error", scope, error: v2ErrorMessage(error) }),
-      }));
+      if (fetchedItems) {
+        this.#set((state) => ({
+          documentsByScope: documentsReducer(state.documentsByScope, { type: "set-page", scope, page: { items: fetchedItems!, nextCursor: pendingCursor ?? fetchedCursor, status: "error", error: v2ErrorMessage(error) } }),
+        }));
+        this.#resumeDocumentPolls(projectId, fetchedItems);
+      } else {
+        this.#set((state) => ({
+          documentsByScope: documentsReducer(state.documentsByScope, { type: "set-error", scope, error: v2ErrorMessage(error) }),
+        }));
+      }
     } finally {
       this.#requests.delete(controller);
     }
@@ -292,12 +313,89 @@ export class DocumentsActions {
     }
   };
 
+  // ---- Document status polling: resumes after a full reload ----
+
+  #resumeDocumentPolls = (projectId: string, documents: Document[]) => {
+    for (const document of documents) {
+      if (!TERMINAL_DOCUMENT.has(document.status) && document.id) this.startDocumentPolling(projectId, document.id);
+    }
+  };
+
+  startDocumentPolling = (projectId: string, documentId: string) => {
+    const identity = this.#identityNow();
+    if (!identity || !documentId) return;
+    if (this.#documentPollTimers.has(documentId) || this.#documentPollControllers.has(documentId)) return;
+    // A job poll for this document already refreshes its status.
+    const jobActive = Object.values(this.#get().jobsById).some((job) => job.targetDocumentId === documentId && !isJobTerminal(job) && this.#pollTimers.has(job.id));
+    if (jobActive) return;
+    this.#documentPollAttempts.set(documentId, 0);
+    this.#scheduleDocumentPoll(documentId, projectId, identity.generation, 1200);
+  };
+
+  stopDocumentPolling = (documentId: string) => {
+    const timer = this.#documentPollTimers.get(documentId);
+    if (timer) clearTimeout(timer);
+    this.#documentPollTimers.delete(documentId);
+    this.#documentPollAttempts.delete(documentId);
+    this.#documentPollControllers.get(documentId)?.abort();
+    this.#documentPollControllers.delete(documentId);
+  };
+
+  #scheduleDocumentPoll = (documentId: string, projectId: string, generation: number, delay: number) => {
+    if (this.#documentPollTimers.has(documentId)) return;
+    const timer = setTimeout(() => {
+      this.#documentPollTimers.delete(documentId);
+      void this.#pollDocumentStep(documentId, projectId, generation);
+    }, delay);
+    this.#documentPollTimers.set(documentId, timer);
+  };
+
+  #pollDocumentStep = async (documentId: string, projectId: string, generation: number) => {
+    if (!this.#current(generation) || !this.#get().identity) return;
+    const identity = this.#identityNow();
+    if (!identity) return;
+    const controller = new AbortController();
+    this.#documentPollControllers.set(documentId, controller);
+    const retryLater = () => {
+      const attempt = (this.#documentPollAttempts.get(documentId) ?? 0) + 1;
+      this.#documentPollAttempts.set(documentId, attempt);
+      this.#scheduleDocumentPoll(documentId, projectId, generation, Math.min(2000 * 1.5 ** attempt, 15000));
+    };
+    try {
+      const document = await getDocument(projectId, documentId, controller.signal);
+      if (!this.#current(generation) || controller.signal.aborted) return;
+      const scope = projectScope(identity.userId, projectId);
+      this.#set((state) => ({
+        documentsByScope: documentsReducer(state.documentsByScope, { type: "upsert-document", scope, document }),
+      }));
+      if (TERMINAL_DOCUMENT.has(document.status)) {
+        this.#documentPollAttempts.delete(documentId);
+        return;
+      }
+      retryLater();
+    } catch (error) {
+      if (!this.#current(generation) || controller.signal.aborted) return;
+      if (isV2ApiError(error) && error.status === 404) {
+        const scope = projectScope(identity.userId, projectId);
+        this.#set((state) => ({
+          documentsByScope: documentsReducer(state.documentsByScope, { type: "remove-document", scope, documentId }),
+        }));
+        this.#documentPollAttempts.delete(documentId);
+        return;
+      }
+      retryLater();
+    } finally {
+      if (this.#documentPollControllers.get(documentId) === controller) this.#documentPollControllers.delete(documentId);
+    }
+  };
+
   internal_cancelDocumentRequests = () => {
     for (const controller of this.#requests) controller.abort();
     this.#requests.clear();
     for (const controller of this.#uploadControllers) controller.abort();
     this.#uploadControllers.clear();
     for (const jobId of [...this.#pollTimers.keys()]) this.stopJobPolling(jobId);
+    for (const documentId of [...this.#documentPollTimers.keys(), ...this.#documentPollControllers.keys()]) this.stopDocumentPolling(documentId);
     this.#set({ ...initialDocumentsState, connectionStatus: this.#get().connectionStatus === "offline" ? "offline" : "checking" });
   };
 

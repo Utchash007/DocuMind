@@ -53,7 +53,7 @@ export function ChatComposer({ projectId, conversationId, readyDocumentCount, on
 
   return (
     <div className="shrink-0 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] sm:px-8 sm:pb-5">
-      <form onSubmit={submit} aria-label="Ask about project sources" className="mx-auto max-w-[760px] rounded-2xl border bg-card shadow-sm transition-shadow focus-within:border-ring/70 focus-within:ring-2 focus-within:ring-ring/15">
+      <form onSubmit={submit} aria-label="Ask about project sources" className="mx-auto max-w-[760px] rounded-2xl border bg-card shadow-sm transition-shadow focus-within:border-ring focus-within:ring-2 focus-within:ring-ring focus-within:transition-none">
         <label htmlFor={inputId} className="sr-only">Ask a question</label>
         <Textarea
           id={inputId} value={input} onChange={(event) => change(event.target.value)}

@@ -35,6 +35,7 @@ export function DocumentUploadDialog({ projectId, onClose }: { projectId: string
   const uploadingProjectId = useWorkspace((state) => state.uploadingProjectId);
   const uploadQueue = useWorkspace((state) => state.uploadQueue);
   const uploadDocuments = useWorkspace((state) => state.uploadDocuments);
+  const loadDocuments = useWorkspace((state) => state.loadDocuments);
   const clearUploadQueue = useWorkspace((state) => state.clearUploadQueue);
   const jobsById = useWorkspace((state) => state.jobsById);
   const documentsPage = useWorkspace((state) => (identity ? state.documentsByScope[projectScope(identity, projectId)] : undefined));
@@ -49,10 +50,10 @@ export function DocumentUploadDialog({ projectId, onClose }: { projectId: string
   return (
     <Dialog open onOpenChange={(open) => { if (!open) close(); }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader><DialogTitle className="text-xl font-semibold tracking-tight">Bring your sources together</DialogTitle><DialogDescription>Add PDFs to this project. Answers will use only the ready sources in this project — the same filename may be uploaded again as a distinct document.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle className="text-xl font-semibold tracking-tight">Bring your sources together</DialogTitle><DialogDescription>Add PDFs to this project. Answers will use only the ready sources in this project, and the same filename may be uploaded again as a distinct document.</DialogDescription></DialogHeader>
         <div className="mt-2 space-y-4">
           <PdfDropzone disabled={uploading} onFiles={(files) => void uploadDocuments(files, projectId)} />
-          <p className="text-center text-[11px] leading-5 text-muted-foreground">PDFs with selectable text. Uploads are stored first, then processed in the background — you can navigate away and return; status is polled with backoff until it completes.</p>
+          <p className="text-center text-[11px] leading-5 text-muted-foreground">Selectable-text PDFs up to 25 MiB and 200 pages. Uploads are stored first, then processed in the background. You can navigate away and return while status updates automatically until processing completes.</p>
           {uploading && uploadingProjectId !== projectId ? <p role="status" className="text-sm text-muted-foreground">Another project is uploading. You can add more files when it finishes.</p> : null}
           {queue.length ? (
             <ul aria-live="polite" aria-label="Upload progress" className="max-h-52 space-y-2 overflow-y-auto">
@@ -70,7 +71,7 @@ export function DocumentUploadDialog({ projectId, onClose }: { projectId: string
                         </p>
                         {task.progress != null && task.status === "uploading" ? (
                           <div className="mt-2 h-1.5 overflow-hidden rounded bg-muted" role="progressbar" aria-valuenow={task.progress} aria-valuemin={0} aria-valuemax={100} aria-label={`Upload progress for ${task.fileName}`}>
-                            <div className="h-full bg-primary transition-[width]" style={{ width: `${task.progress}%` }} />
+                            <div className="h-full w-full origin-left bg-primary transition-[transform]" style={{ transform: `scaleX(${task.progress / 100})` }} />
                           </div>
                         ) : null}
                         {document?.processingError ? <p className="mt-1 text-[11px] text-destructive">{document.processingError}</p> : null}
@@ -83,8 +84,14 @@ export function DocumentUploadDialog({ projectId, onClose }: { projectId: string
           ) : null}
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">PDFs already in this project</p>
-            <Button variant="ghost" size="icon-sm" disabled aria-label="Project documents refresh automatically"><RotateCcw /></Button>
+            <Button variant="ghost" size="icon-sm" aria-label="Refresh project documents" onClick={() => void loadDocuments(projectId, { reset: true })}><RotateCcw /></Button>
           </div>
+          {documentsPage?.status === "error" ? (
+            <div role="alert" className="rounded-xl border border-destructive/20 p-4">
+              <p className="text-xs leading-5 text-destructive">{documentsPage.error}</p>
+              <Button variant="outline" size="sm" className="mt-2" onClick={() => void (documents.length && documentsPage.nextCursor ? loadDocuments(projectId, { cursor: documentsPage.nextCursor }) : loadDocuments(projectId, { reset: true }))}><RotateCcw />Retry</Button>
+            </div>
+          ) : null}
           {documents.length ? (
             <ul className="max-h-48 space-y-1 overflow-y-auto rounded-xl border p-2">
               {documents.map((document) => (
@@ -95,7 +102,7 @@ export function DocumentUploadDialog({ projectId, onClose }: { projectId: string
                 </li>
               ))}
             </ul>
-          ) : <p className="text-xs text-muted-foreground">No project documents yet.</p>}
+          ) : documentsPage?.status === "ready" ? <p className="text-xs text-muted-foreground">No project documents yet.</p> : documentsPage?.status === "error" ? null : <p role="status" className="text-xs text-muted-foreground">Loading project documents…</p>}
         </div>
         <DialogFooter className="mt-2"><Button variant="outline" onClick={close}>{uploading ? "Continue in background" : "Done"}</Button></DialogFooter>
       </DialogContent>

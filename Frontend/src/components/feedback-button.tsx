@@ -19,7 +19,7 @@ export function FeedbackButton() {
   }
   return (
     <Dialog>
-      <DialogTrigger asChild><button className="rounded-sm text-xs transition-colors hover:text-foreground">Send feedback</button></DialogTrigger>
+      <DialogTrigger asChild><button className="rounded-sm text-xs transition-colors hover:text-foreground">Prepare feedback</button></DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader><DialogTitle className="flex items-center gap-2"><MessageSquare className="size-4" />A little feedback goes a long way</DialogTitle><DialogDescription>Write your feedback and copy it to share with the project maintainer.</DialogDescription></DialogHeader>
         <label htmlFor="feedback" className="sr-only">Your feedback</label>
