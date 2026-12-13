@@ -29,6 +29,8 @@ export function ProjectSidebar() {
   const uploadingProjectId = useWorkspace((state) => state.uploadingProjectId);
   const uploadQueue = useWorkspace((state) => state.uploadQueue);
   const jobsById = useWorkspace((state) => state.jobsById);
+  const loadDocuments = useWorkspace((state) => state.loadDocuments);
+  const loadConversations = useWorkspace((state) => state.loadConversations);
   const documents = documentsPage?.items ?? [];
   const conversations = conversationsPage?.items ?? [];
   const projectNotes = notes.filter((note) => note.projectId === project.id).toSorted((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
@@ -46,10 +48,15 @@ export function ProjectSidebar() {
 
         <section aria-labelledby={`${sectionId}-conversations`}>
           <div className="mb-3 flex items-center justify-between px-2">
-            <h2 id={`${sectionId}-conversations`} className="text-[10px] font-semibold tracking-[0.13em] text-muted-foreground">CONVERSATIONS <span className="ml-1.5 font-normal tracking-normal">{conversations.length}</span></h2>
+            <h2 id={`${sectionId}-conversations`} className="text-xs font-semibold text-muted-foreground">Conversations <span className="ml-1.5 font-normal">{conversations.length}{conversationsPage?.nextCursor ? "+" : ""}</span></h2>
             <Button variant="ghost" size="icon-xs" aria-label="New conversation" onClick={() => actions.openPanel({ kind: "conversation-create" })}><MessageSquarePlus /></Button>
           </div>
-          {conversationsPage?.status === "error" ? <p role="alert" className="px-2 text-[11px] text-destructive">{conversationsPage.error}</p> : null}
+          {conversationsPage?.status === "error" ? (
+            <div role="alert" className="px-2">
+              <p className="text-[11px] leading-5 text-destructive">{conversationsPage.error}</p>
+              <Button variant="outline" size="sm" className="mt-2 bg-card text-xs" onClick={() => void (conversations.length && conversationsPage.nextCursor ? loadConversations(project.id, { cursor: conversationsPage.nextCursor }) : loadConversations(project.id, { reset: true }))}><RotateCcw />Retry</Button>
+            </div>
+          ) : null}
           {conversations.length ? (
             <ul className="space-y-1">
               {conversations.map((conversation) => (
@@ -59,7 +66,7 @@ export function ProjectSidebar() {
                       <span className="line-clamp-2 text-xs leading-5 font-medium">{conversation.title ?? "Untitled conversation"}</span>
                     </Link>
                     <DropdownMenu>
-                      <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={`Conversation options for ${conversation.title ?? "Untitled"}`} className="shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100"><MoreHorizontal /></Button></DropdownMenuTrigger>
+                      <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={`Conversation options for ${conversation.title ?? "Untitled"}`} className="size-11 shrink-0 lg:size-6 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"><MoreHorizontal /></Button></DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-44">
                         <DropdownMenuItem onSelect={() => actions.openPanel({ kind: "conversation-rename", conversationId: conversation.id })} className="py-2"><PencilLine />Rename</DropdownMenuItem>
                         <DropdownMenuSeparator />
@@ -70,42 +77,54 @@ export function ProjectSidebar() {
                 </li>
               ))}
             </ul>
-          ) : (
+          ) : conversationsPage?.status === "ready" ? (
             <div className="mx-1 rounded-xl border border-dashed border-sidebar-border px-3 py-5 text-center">
               <p className="text-xs text-muted-foreground">No conversations yet.</p>
               <Button variant="outline" size="sm" onClick={() => actions.openPanel({ kind: "conversation-create" })} className="mt-3 bg-card text-xs"><Plus />New conversation</Button>
             </div>
+          ) : conversationsPage?.status === "error" ? null : (
+            <p className="px-2 text-[11px] text-muted-foreground">Loading conversations…</p>
           )}
+          {conversationsPage?.nextCursor ? <Button variant="ghost" size="sm" className="mt-2 w-full text-xs text-muted-foreground" disabled={conversationsPage.status === "loading"} onClick={() => void loadConversations(project.id, { cursor: conversationsPage.nextCursor! })}>Load more conversations</Button> : null}
         </section>
 
         <section aria-labelledby={`${sectionId}-sources`} className="mt-8">
           <div className="mb-3 flex items-center justify-between px-2">
-            <h2 id={`${sectionId}-sources`} className="text-[10px] font-semibold tracking-[0.13em] text-muted-foreground">SOURCES <span className="ml-1.5 font-normal tracking-normal">{documents.length}</span></h2>
+            <h2 id={`${sectionId}-sources`} className="text-xs font-semibold text-muted-foreground">Sources <span className="ml-1.5 font-normal">{documents.length}{documentsPage?.nextCursor ? "+" : ""}</span></h2>
             <Button variant="ghost" size="icon-xs" data-dialog-return-focus aria-label="Add sources" onClick={() => actions.openPanel({ kind: "upload" })}><Plus /></Button>
           </div>
+          {documentsPage?.status === "error" ? (
+            <div role="alert" className="px-2">
+              <p className="text-[11px] leading-5 text-destructive">{documentsPage.error}</p>
+              <Button variant="outline" size="sm" className="mt-2 bg-card text-xs" onClick={() => void (documents.length && documentsPage.nextCursor ? loadDocuments(project.id, { cursor: documentsPage.nextCursor }) : loadDocuments(project.id, { reset: true }))}><RotateCcw />Retry</Button>
+            </div>
+          ) : null}
           {documents.length ? (
             <ul className="space-y-1">
               {documents.map((document) => <DocumentRow key={document.id} document={document} jobStage={jobsById[documentJobId(document, jobsById)]?.stage} />)}
             </ul>
-          ) : (
+          ) : documentsPage?.status === "ready" ? (
             <div className="mx-1 rounded-xl border border-dashed border-sidebar-border px-3 py-5 text-center">
               <FileUp className="mx-auto mb-2.5 size-5 text-muted-foreground" />
               <p className="text-xs text-muted-foreground">Your research starts here.</p>
               <Button variant="outline" size="sm" onClick={() => actions.openPanel({ kind: "upload" })} className="mt-3 bg-card text-xs"><Plus />Add your first source</Button>
             </div>
+          ) : documentsPage?.status === "error" ? null : (
+            <p className="px-2 text-[11px] text-muted-foreground">Loading sources…</p>
           )}
+          {documentsPage?.nextCursor ? <Button variant="ghost" size="sm" className="mt-2 w-full text-xs text-muted-foreground" disabled={documentsPage.status === "loading"} onClick={() => void loadDocuments(project.id, { cursor: documentsPage.nextCursor! })}>Load more sources</Button> : null}
           {queue.length ? (
             <button onClick={() => actions.openPanel({ kind: "upload" })} className="mt-3 flex w-full items-center gap-2 rounded-lg border bg-card/60 px-3 py-2.5 text-left text-[11px]">
               {queue.some((task) => task.status === "error") ? <CircleAlert className="size-3.5 shrink-0 text-destructive" /> : <Loader2 className="size-3.5 shrink-0 animate-spin" />}
               <span>{queue.some((task) => task.status === "error") ? "Some files need attention" : "Uploading your sources..."}</span>
             </button>
           ) : null}
-          {readyCount > 0 ? <p className="mt-2 px-2 text-[10px] text-muted-foreground">{readyCount} {readyCount === 1 ? "source ready" : "sources ready"} for questions.</p> : null}
+          {readyCount > 0 ? <p className="mt-2 px-2 text-[10px] text-muted-foreground">{documentsPage?.nextCursor ? `${readyCount} ready among ${documents.length} loaded sources.` : `${readyCount} ${readyCount === 1 ? "source ready" : "sources ready"} for questions.`}</p> : null}
         </section>
 
         <section aria-labelledby={`${sectionId}-notes`} className="mt-8">
           <div className="mb-3 flex items-center justify-between px-2">
-            <h2 id={`${sectionId}-notes`} className="text-[10px] font-semibold tracking-[0.13em] text-muted-foreground">SAVED NOTES <span className="ml-1.5 font-normal tracking-normal">{projectNotes.length}</span></h2>
+            <h2 id={`${sectionId}-notes`} className="text-xs font-semibold text-muted-foreground">Saved notes <span className="ml-1.5 font-normal">{projectNotes.length}</span></h2>
             <Button variant="ghost" size="icon-xs" aria-label="Add note" onClick={() => actions.openPanel({ kind: "note" })}><Plus /></Button>
           </div>
           {projectNotes.length ? (
@@ -114,7 +133,7 @@ export function ProjectSidebar() {
         </section>
 
         <section aria-labelledby={`${sectionId}-guide`} className="mt-8 rounded-xl border border-sidebar-border bg-card/65 p-4">
-          <h2 id={`${sectionId}-guide`} className="mb-3 flex items-center gap-2 text-[10px] font-semibold tracking-[0.1em]"><Sparkles className="size-3.5 text-muted-foreground" />PROJECT GUIDE</h2>
+          <h2 id={`${sectionId}-guide`} className="mb-3 flex items-center gap-2 text-xs font-semibold"><Sparkles className="size-3.5 text-muted-foreground" />Project guide</h2>
           <p className="text-xs leading-5 text-muted-foreground">Generate summaries, FAQs, or study guides from your sources.</p>
           <Button variant="outline" size="sm" className="mt-4 w-full justify-between bg-card text-xs" disabled={!readyCount} onClick={() => actions.openPanel({ kind: "guide" })}>Generate Guide<ArrowRight className="size-3.5" /></Button>
         </section>
@@ -136,19 +155,12 @@ function documentJobId(document: Document, jobsById: Record<string, unknown>): s
 function DocumentRow({ document, jobStage }: { document: Document; jobStage?: string | null }) {
   const { state: { project }, actions } = useProject();
   const retryDocumentTask = useWorkspace((state) => state.retryDocumentTask);
-  const deleteDocumentTask = useWorkspace((state) => state.deleteDocumentTask);
   const [busy, setBusy] = useState(false);
   const isProcessing = document.status === "Pending" || document.status === "Processing";
   const Icon = document.status === "Completed" ? Check : document.status === "Failed" ? CircleAlert : Loader2;
   async function retry() {
     setBusy(true);
     try { await retryDocumentTask(project.id, document.id); toast.success("Processing restarted."); }
-    catch (error) { toast.error(v2ErrorMessage(error)); }
-    finally { setBusy(false); }
-  }
-  async function remove() {
-    setBusy(true);
-    try { await deleteDocumentTask(project.id, document.id); toast.success("Document deletion started."); }
     catch (error) { toast.error(v2ErrorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -168,10 +180,10 @@ function DocumentRow({ document, jobStage }: { document: Document; jobStage?: st
           </span>
         </button>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={`Options for ${document.fileName}`} className="shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100"><MoreHorizontal /></Button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={`Options for ${document.fileName}`} className="size-11 shrink-0 lg:size-6 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"><MoreHorizontal /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
             {document.status === "Failed" ? <DropdownMenuItem onSelect={() => void retry()} className="py-2" disabled={busy}><RotateCcw />Retry processing</DropdownMenuItem> : null}
-            <DropdownMenuItem variant="destructive" onSelect={() => void remove()} className="py-2" disabled={busy}><Trash2 />Delete document</DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onSelect={() => actions.openPanel({ kind: "document-delete", documentId: document.id })} className="py-2" disabled={busy}><Trash2 />Delete document</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

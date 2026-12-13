@@ -10,7 +10,7 @@ export function ThemeMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Change appearance" className="size-9 text-muted-foreground">
+        <Button variant="ghost" size="icon" aria-label="Change appearance" className="size-11 text-muted-foreground">
           <Sun className="dark:hidden" /><Moon className="hidden dark:block" />
         </Button>
       </DropdownMenuTrigger>

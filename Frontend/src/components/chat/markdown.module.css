@@ -1,3 +1,4 @@
+/* Hallmark · markdown prose styles, part of the app stylesheet stamped in app/globals.css */
 .content {
   font-size: 0.875rem;
   line-height: 1.85;
@@ -5,7 +6,7 @@
 }
 
 .content > * + * { margin-top: 1em; }
-.content :is(h1, h2, h3, h4) { margin-top: 1.4em; font-weight: 600; line-height: 1.5; letter-spacing: -0.02em; }
+.content :is(h1, h2, h3, h4) { margin-top: 1.4em; font-weight: 600; line-height: 1.5; letter-spacing: -0.02em; text-wrap: balance; }
 .content h1 { font-size: 1.25rem; }
 .content h2 { font-size: 1.125rem; }
 .content h3 { font-size: 1rem; }

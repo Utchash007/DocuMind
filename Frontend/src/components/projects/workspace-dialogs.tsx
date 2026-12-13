@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, BookOpenText, Check, Copy, Download, FileText, GraduationCap, HelpCircle, RotateCcw, Share2, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { documentStatusLabel, markdownFilename, projectMarkdown, conversationHref, conversationMarkdown } from "@/lib/projects";
+import { documentStatusLabel, documentUploadDetails, markdownFilename, projectMarkdown, conversationHref, conversationMarkdown } from "@/lib/projects";
 import type { Message, Note } from "@/lib/api-types";
 import { documentFileUrl, listDocuments } from "@/services/projects/documents";
 import { fetchAllMessages, getConversation, listConversations } from "@/services/projects/conversations";
@@ -13,7 +13,7 @@ import { fetchAllNotes } from "@/services/projects/notes";
 import { collectPages, isAbortError, v2ErrorMessage } from "@/services/v2http";
 import { Citations } from "@/components/chat/citations";
 import { DocumentUploadDialog } from "@/components/documents/source-upload-dialog";
-import { CreateConversationDialog, DeleteConversationDialog, DeleteProjectDialog, RenameConversationDialog, RenameProjectDialog } from "@/components/projects/project-dialogs";
+import { CreateConversationDialog, DeleteConversationDialog, DeleteDocumentDialog, DeleteProjectDialog, RenameConversationDialog, RenameProjectDialog } from "@/components/projects/project-dialogs";
 import { useProject } from "@/components/projects/project-provider";
 import { useWorkspace } from "@/components/providers/workspace-provider";
 import { Button } from "@/components/ui/button";
@@ -31,11 +31,12 @@ export function ProjectDialogs() {
   if (!panel) return null;
   if (panel.kind === "upload") return <DocumentUploadDialog projectId={project.id} onClose={actions.closePanel} />;
   if (panel.kind === "rename") return <RenameProjectDialog project={project} onClose={actions.closePanel} />;
-  if (panel.kind === "delete") return <DeleteProjectDialog project={project} onClose={actions.closePanel} onDeleted={() => router.replace("/")} />;
+  if (panel.kind === "delete") return <DeleteProjectDialogWrapper onClose={actions.closePanel} onDeleted={() => router.replace("/")} />;
   if (panel.kind === "conversation-create") return <CreateConversationDialog projectId={project.id} onClose={actions.closePanel} onCreated={(conversationId) => router.push(conversationHref(project.id, conversationId))} />;
   if (panel.kind === "conversation-rename") return <RenameConversationDialogWrapper conversationId={panel.conversationId} onClose={actions.closePanel} />;
   if (panel.kind === "conversation-delete") return <DeleteConversationDialogWrapper conversationId={panel.conversationId} onClose={actions.closePanel} />;
   if (panel.kind === "document") return <DocumentDialog documentId={panel.documentId} />;
+  if (panel.kind === "document-delete") return <DeleteDocumentDialogWrapper documentId={panel.documentId} onClose={actions.closePanel} />;
   if (panel.kind === "note") return <NoteDialog key={panel.original?.id ?? "new"} original={panel.original} />;
   if (panel.kind === "guide") return <GuideDialog />;
   if (panel.kind === "export") return <ExportDialog />;
@@ -58,6 +59,21 @@ function DeleteConversationDialogWrapper({ conversationId, onClose }: { conversa
   return <DeleteConversationDialog projectId={project.id} conversationId={conversationId} title={conversation?.title ?? conversations?.title ?? null} onClose={onClose} />;
 }
 
+function DeleteProjectDialogWrapper({ onClose, onDeleted }: { onClose: () => void; onDeleted: () => void }) {
+  const { state: { project } } = useProject();
+  const notes = useWorkspace((state) => state.notes);
+  const savedNoteCount = notes.filter((note) => note.projectId === project.id).length;
+  return <DeleteProjectDialog project={project} onClose={onClose} onDeleted={onDeleted} savedNoteCount={savedNoteCount} />;
+}
+
+function DeleteDocumentDialogWrapper({ documentId, onClose }: { documentId: string; onClose: () => void }) {
+  const identity = useWorkspace((state) => state.identity);
+  const { state: { project } } = useProject();
+  const document = useWorkspace((state) => (identity ? state.documentsByScope[projectScope(identity, project.id)]?.items.find((item) => item.id === documentId) : undefined));
+  if (!document) return null;
+  return <DeleteDocumentDialog projectId={project.id} document={document} onClose={onClose} />;
+}
+
 function DocumentDialog({ documentId }: { documentId: string }) {
   const { state: { project }, actions } = useProject();
   const identity = useWorkspace((state) => state.identity);
@@ -66,6 +82,8 @@ function DocumentDialog({ documentId }: { documentId: string }) {
   const deleteDocumentTask = useWorkspace((state) => state.deleteDocumentTask);
   const loadDocuments = useWorkspace((state) => state.loadDocuments);
   const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const deleteTriggerRef = useRef<HTMLButtonElement>(null);
   if (!document) return null;
   const fileUrl = documentFileUrl(project.id, document.id);
   const docId = document.id;
@@ -95,9 +113,18 @@ function DocumentDialog({ documentId }: { documentId: string }) {
             {document.status === "Failed" ? `Processing failed${document.processingError ? `: ${document.processingError}` : ""}.` : "The PDF is not ready to preview yet. Processing continues in the background."}
           </div>
         )}
+        {confirmDelete ? (
+          <div role="alert" className="space-y-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
+            <p className="text-sm text-foreground">Delete “{document.fileName}” ({documentUploadDetails(document)})? This permanently removes it from this project and queues cleanup of the stored PDF. It cannot be undone.</p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="outline" autoFocus disabled={busy} onClick={() => { setConfirmDelete(false); requestAnimationFrame(() => deleteTriggerRef.current?.focus({ preventScroll: true })); }}>Keep document</Button>
+              <Button type="button" variant="destructive" disabled={busy} onClick={() => void remove()}><Trash2 className="size-3.5" />{busy ? "Deleting…" : "Delete document"}</Button>
+            </div>
+          </div>
+        ) : null}
         <DialogFooter className="sm:justify-between">
           <div className="flex gap-2">
-            <Button variant="ghost" disabled={busy} onClick={() => void remove()} className="text-xs text-destructive"><Trash2 className="size-3.5" />Delete document</Button>
+            <Button ref={deleteTriggerRef} variant="ghost" disabled={busy} onClick={() => setConfirmDelete(true)} className="text-xs text-destructive"><Trash2 className="size-3.5" />Delete document</Button>
             {document.status === "Failed" ? <Button variant="outline" disabled={busy} onClick={() => void retry()}><RotateCcw />Retry processing</Button> : null}
           </div>
           {document.status === "Completed" ? <Button asChild><a href={fileUrl} target="_blank" rel="noopener noreferrer">Open PDF<ArrowUpRight /></a></Button> : <Button variant="outline" onClick={actions.closePanel}>Close</Button>}
@@ -116,6 +143,8 @@ function NoteDialog({ original }: { original?: Note }) {
   const [text, setText] = useState(original?.text ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const deleteTriggerRef = useRef<HTMLButtonElement>(null);
   const id = useId();
   async function persist(remove = false) {
     if (busy) return;
@@ -140,7 +169,16 @@ function NoteDialog({ original }: { original?: Note }) {
           </fieldset>
           {original?.citations.length ? <Citations citations={original.citations} projectId={project.id} /> : null}
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-          <DialogFooter className="sm:justify-between"><div>{original ? <Button type="button" variant="ghost" className="text-destructive" disabled={busy} onClick={() => void persist(true)}><Trash2 />Delete note</Button> : null}</div><div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={actions.closePanel}>Cancel</Button><Button type="submit" disabled={busy || !title.trim() || !text.trim()}><Check />Save note</Button></div></DialogFooter>
+          {confirmDelete && original ? (
+            <div role="alert" className="space-y-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
+              <p className="text-sm text-foreground">Delete “{original.title}”? This permanently removes this saved note from the project. It cannot be undone.</p>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button type="button" variant="outline" autoFocus disabled={busy} onClick={() => { setConfirmDelete(false); requestAnimationFrame(() => deleteTriggerRef.current?.focus({ preventScroll: true })); }}>Keep note</Button>
+                <Button type="button" variant="destructive" disabled={busy} onClick={() => void persist(true)}><Trash2 />{busy ? "Deleting…" : "Delete note"}</Button>
+              </div>
+            </div>
+          ) : null}
+          <DialogFooter className="sm:justify-between"><div>{original ? <Button ref={deleteTriggerRef} type="button" variant="ghost" className="text-destructive" disabled={busy} onClick={() => setConfirmDelete(true)}><Trash2 />Delete note</Button> : null}</div><div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={actions.closePanel}>Cancel</Button><Button type="submit" disabled={busy || !title.trim() || !text.trim()}><Check />Save note</Button></div></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
@@ -247,7 +285,7 @@ function ExportDialog() {
         <DialogHeader><span className="mb-2 flex size-10 items-center justify-center rounded-xl bg-secondary"><Share2 className="size-4" /></span><DialogTitle className="text-xl font-semibold tracking-tight">Export what you’ve learned</DialogTitle><DialogDescription>Export this {conversationId ? "conversation" : "project"} as Markdown, including the project’s saved notes and verified citations.</DialogDescription></DialogHeader>
         <div className="rounded-xl border bg-background/50 p-5">
           <p className="font-medium">{project.name}</p>
-          {!markdown ? <Button variant="outline" size="sm" className="mt-4" disabled={busy || transferring} onClick={() => void build()}>{busy ? "Collecting pages…" : transferring ? "Syncing notes…" : "Collect all pages"}</Button> : <p className="mt-4 text-xs text-muted-foreground">Markdown collected — copy or download it.</p>}
+          {!markdown ? <Button variant="outline" size="sm" className="mt-4" disabled={busy || transferring} onClick={() => void build()}>{busy ? "Collecting pages…" : transferring ? "Syncing notes…" : "Collect all pages"}</Button> : <p className="mt-4 text-xs text-muted-foreground">Markdown collected. Copy or download it.</p>}
         </div>
         <DialogFooter>
           <Button variant="outline" disabled={busy || !markdown} onClick={() => void copy()}><Copy />Copy Markdown</Button>

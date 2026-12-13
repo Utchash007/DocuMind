@@ -26,6 +26,22 @@ export function conversationHref(projectId: string, conversationId: string): str
   return `${projectHref(projectId)}/conversations/${encodeURIComponent(conversationId)}`;
 }
 
+/** Internal destination carried through sign-in, or null when unsafe or absent. */
+export function safeNextPath(value: string | string[] | null | undefined): string | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (!raw || raw.length > 2048) return null;
+  if (!raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return null;
+  if (/[\u0000-\u001f\u007f\\]/.test(raw)) return null;
+  const pathname = raw.split(/[?#]/)[0];
+  if (pathname === "/sign-in" || pathname === "/onboarding") {
+    // A proxy redirect can wrap the real destination inside these routes.
+    const inner = new URLSearchParams(raw.slice(pathname.length).split("?")[1]?.split("#")[0] ?? "").get("next");
+    return inner && inner !== raw ? safeNextPath(inner) : null;
+  }
+  if (pathname.startsWith("/api/")) return null;
+  return raw;
+}
+
 // ---- Display helpers (NoteMind wireframe: monochrome, Chalk tokens) ----
 
 export function noteTitle(text: string): string {
@@ -54,6 +70,12 @@ export function documentStatusLabel(status: Document["status"]): string {
     case "Failed": return "Failed";
     default: return "Pending";
   }
+}
+
+/** Label details that tell same-name PDFs apart in confirmations. */
+export function documentUploadDetails(document: Document): string {
+  const uploaded = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(document.createdAt));
+  return document.fileSize != null ? `${formatFileSize(document.fileSize)}, uploaded ${uploaded}` : `uploaded ${uploaded}`;
 }
 
 export function citationLocation(citation: Citation): string {

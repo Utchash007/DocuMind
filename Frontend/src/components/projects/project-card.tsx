@@ -10,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 
 export function ProjectCard({ project, onRename, onDelete }: { project: Project; onRename: () => void; onDelete: () => void }) {
   return (
-    <Card className="group relative min-h-60 gap-0 rounded-2xl p-6 shadow-xs transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-md">
+    <Card className="relative min-h-60 gap-0 rounded-2xl p-6 shadow-xs transition-shadow duration-200 hover:shadow-md">
       <div className="mb-6 flex items-start justify-between">
         <span className="flex size-11 items-center justify-center rounded-xl border border-border/60 bg-secondary/70 text-foreground/75"><BookOpenText className="size-5" strokeWidth={1.6} /></span>
         <DropdownMenu>
@@ -27,8 +27,8 @@ export function ProjectCard({ project, onRename, onDelete }: { project: Project;
       </h2>
       <p className="mt-2.5 line-clamp-2 text-xs leading-5 text-muted-foreground">{project.description || "Open to add sources and start a conversation."}</p>
       <div className="mt-auto flex items-center justify-between gap-3 pt-7">
-        <p className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{editedLabel(project.updatedAt)}</p>
-        <ArrowUpRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+        <p className="text-xs text-muted-foreground">{editedLabel(project.updatedAt)}</p>
+        <ArrowUpRight className="size-4 text-muted-foreground" />
       </div>
     </Card>
   );

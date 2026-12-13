@@ -7,6 +7,7 @@ import { projectScope } from "@/lib/projects";
 export type ProjectPanel =
   | { kind: "upload" | "guide" | "export" | "rename" | "delete" }
   | { kind: "document"; documentId: string }
+  | { kind: "document-delete"; documentId: string }
   | { kind: "note"; original?: Note }
   | { kind: "conversation-create" }
   | { kind: "conversation-rename"; conversationId: string }

@@ -23,11 +23,14 @@ export function ConversationChat({ readyDocumentCount, onOpenCitation }: { ready
   const messages = useWorkspace((state) => (identity && activeId ? state.messagesByScope[conversationScope(identity, project.id, activeId)]?.items ?? emptyMessages : emptyMessages));
   const nextCursor = useWorkspace((state) => (identity && activeId ? state.messagesByScope[conversationScope(identity, project.id, activeId)]?.nextCursor ?? null : null));
   const messagesStatus = useWorkspace((state) => (identity && activeId ? state.messagesByScope[conversationScope(identity, project.id, activeId)]?.status ?? "idle" : "idle"));
+  const messagesError = useWorkspace((state) => (identity && activeId ? state.messagesByScope[conversationScope(identity, project.id, activeId)]?.error ?? null : null));
   const pending = useWorkspace((state) => (identity && activeId ? state.pendingByScope[conversationScope(identity, project.id, activeId)] ?? false : false));
   const error = useWorkspace((state) => (identity && activeId ? state.errorsByScope[conversationScope(identity, project.id, activeId)] : undefined));
   const latestTurn = messages.findLast((message) => message.role === "user");
   const deadline = latestTurn?.generationStatus === "pending" || latestTurn?.generationStatus === "generating" ? latestTurn.generationExpiresAt : null;
   const [expiredDeadline, setExpiredDeadline] = useState<string | null>(null);
+  const [olderError, setOlderError] = useState<string | null>(null);
+  const [olderBusy, setOlderBusy] = useState(false);
   useEffect(() => {
     if (!deadline) return;
     const expiresAt = Date.parse(deadline);
@@ -73,8 +76,13 @@ export function ConversationChat({ readyDocumentCount, onOpenCitation }: { ready
   async function loadOlder() {
     const container = scrollRef.current;
     if (container) anchorRef.current = container.scrollHeight - container.scrollTop;
+    setOlderError(null);
+    setOlderBusy(true);
     try { await loadOlderMessages(project.id, activeId); }
-    catch { anchorRef.current = null; }
+    catch (cause) {
+      anchorRef.current = null;
+      setOlderError(cause instanceof Error ? cause.message : "Earlier messages could not be loaded.");
+    } finally { setOlderBusy(false); }
   }
 
   if (!activeId) return <ProjectHome readyDocumentCount={readyDocumentCount} />;
@@ -89,17 +97,39 @@ export function ConversationChat({ readyDocumentCount, onOpenCitation }: { ready
         <div className="mx-auto w-full max-w-[760px]"><WorkspaceNotices /></div>
         {nextCursor ? (
           <div className="mx-auto mb-4 w-full max-w-[760px] text-center">
-            <Button variant="outline" size="sm" onClick={() => void loadOlder()}>Load earlier messages</Button>
+            <Button variant="outline" size="sm" disabled={olderBusy} onClick={() => void loadOlder()}>{olderBusy ? "Loading earlier messages…" : "Load earlier messages"}</Button>
+            {olderError ? (
+              <div role="alert" className="mt-3 rounded-xl border border-destructive/20 bg-card p-4 text-left">
+                <p className="text-sm font-medium">Earlier messages could not be loaded</p>
+                <p className="mt-1.5 text-xs leading-6 text-muted-foreground">{olderError}</p>
+                <Button variant="outline" size="sm" className="mt-3" disabled={olderBusy} onClick={() => void loadOlder()}><RotateCcw className="size-3.5" />Retry earlier messages</Button>
+              </div>
+            ) : null}
           </div>
         ) : null}
-        {messagesStatus === "loading" && !messages.length ? (
+        {!messages.length && messagesStatus === "error" ? (
+          <div role="alert" className="mx-auto w-full max-w-[760px] rounded-xl border border-destructive/20 bg-card p-4">
+            <p className="text-sm font-medium">Conversation could not be loaded</p>
+            <p className="mt-1.5 text-xs leading-6 text-muted-foreground">{messagesError}</p>
+            <Button variant="outline" size="sm" className="mt-3" onClick={() => void loadMessages(project.id, activeId)}><RotateCcw className="size-3.5" />Retry</Button>
+          </div>
+        ) : !messages.length && messagesStatus !== "ready" ? (
           <div role="status" className="mx-auto flex w-full max-w-[760px] items-center gap-3 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Loading conversation…</div>
         ) : !messages.length ? (
           <EmptyChat readyDocumentCount={readyDocumentCount} onAddSources={() => actions.openPanel({ kind: "upload" })} />
         ) : (
-          <div role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions" className="mx-auto flex w-full max-w-[760px] flex-col gap-8 pt-3 pb-4">
-            {messages.map((message) => <ChatMessage key={message.id} message={message} projectId={project.id} onOpenCitation={onOpenCitation} />)}
-          </div>
+          <>
+            {messagesStatus === "error" ? (
+              <div role="alert" className="mx-auto mb-4 w-full max-w-[760px] rounded-xl border border-destructive/20 bg-card p-4">
+                <p className="text-sm font-medium">Conversation could not be refreshed</p>
+                <p className="mt-1.5 text-xs leading-6 text-muted-foreground">{messagesError} Showing the messages already loaded.</p>
+                <Button variant="outline" size="sm" className="mt-3" onClick={() => void loadMessages(project.id, activeId)}><RotateCcw className="size-3.5" />Retry</Button>
+              </div>
+            ) : null}
+            <div role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions" className="mx-auto flex w-full max-w-[760px] flex-col gap-8 pt-3 pb-4">
+              {messages.map((message) => <ChatMessage key={message.id} message={message} projectId={project.id} onOpenCitation={onOpenCitation} />)}
+            </div>
+          </>
         )}
         {pending ? (
           <div role="status" className="mx-auto mt-5 mb-4 flex w-full max-w-[760px] items-center gap-3 text-xs text-muted-foreground">
@@ -154,14 +184,16 @@ export function ProjectHome({ readyDocumentCount }: { readyDocumentCount: number
   const identity = useWorkspace((state) => state.identity);
   const conversationsPage = useWorkspace((state) => (identity ? state.conversationsByScope[projectScope(identity, project.id)] : undefined));
   const conversations = conversationsPage?.items ?? [];
-  const documentsCount = useWorkspace((state) => (identity ? state.documentsByScope[projectScope(identity, project.id)]?.items.length ?? 0 : 0));
+  const documentsPage = useWorkspace((state) => (identity ? state.documentsByScope[projectScope(identity, project.id)] : undefined));
+  const documentsCount = documentsPage?.items.length ?? 0;
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-8 sm:px-8">
       <div className="mx-auto w-full max-w-[860px]">
         <WorkspaceNotices />
         <section aria-label="Project overview" className="mt-2 text-center">
           <h2 className="text-2xl font-semibold tracking-tight">{project.name}</h2>
-          <p className="mt-2 text-sm text-muted-foreground">{documentsCount} sources · {readyDocumentCount} ready · {conversations.length} conversations</p>
+          <p className="mt-2 text-sm text-muted-foreground">{readyDocumentCount} of {documentsCount}{documentsPage?.nextCursor ? "+" : ""} sources ready</p>
+          <p className="mt-1 text-sm text-muted-foreground">{conversations.length}{conversationsPage?.nextCursor ? "+" : ""} {conversations.length === 1 ? "conversation" : "conversations"}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <Button onClick={() => actions.openPanel({ kind: "conversation-create" })}><FileUp className="size-4" />New conversation</Button>
             <Button variant="outline" onClick={() => actions.openPanel({ kind: "upload" })}><PlusIcon />Add PDF</Button>

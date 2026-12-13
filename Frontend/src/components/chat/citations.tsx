@@ -22,10 +22,11 @@ export function Citations({ citations, projectId, onOpenCitation }: { citations:
                 variant="outline" size="sm"
                 aria-label={`View citation from ${citation.fileName}, page ${citation.pageNumber}`}
                 onClick={(event) => onOpenCitation ? onOpenCitation(citation, event.currentTarget) : setActive(citation)}
-                className="h-7 gap-1.5 rounded-lg bg-card/80 px-2.5 text-[10px] font-normal text-muted-foreground"
+                className="h-11 gap-2 rounded-lg bg-card/80 px-3 text-xs font-normal text-muted-foreground"
               >
-                <FileText className="size-3" />
-                Page {citation.pageNumber}
+                <FileText className="size-3.5 shrink-0" />
+                <span className="max-w-40 truncate">{citation.fileName}</span>
+                <span className="shrink-0">Page {citation.pageNumber}</span>
               </Button>
             </TooltipTrigger>
             <TooltipContent>{citation.fileName}</TooltipContent>
@@ -37,7 +38,7 @@ export function Citations({ citations, projectId, onOpenCitation }: { citations:
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Quote className="size-4 text-muted-foreground" />Source passage</DialogTitle>
             <DialogDescription className="break-all">
-              {active?.fileName ?? "Supporting source"} · Page {active?.pageNumber ?? "?"}
+              {active?.fileName ?? "Supporting source"}, page {active?.pageNumber ?? "?"}
             </DialogDescription>
           </DialogHeader>
           <blockquote className="max-h-[50dvh] overflow-y-auto rounded-xl border bg-background/65 p-5 text-sm leading-7">{active?.text}</blockquote>

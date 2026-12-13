@@ -31,7 +31,7 @@ export function proxy(request: NextRequest) {
       );
     }
     const url = new URL("/sign-in", request.url);
-    url.searchParams.set("next", pathname);
+    url.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
     return NextResponse.redirect(url);
   }
 

@@ -4,8 +4,8 @@ import { useId, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { NotebookPen, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import type { Project } from "@/lib/api-types";
-import { projectHref } from "@/lib/projects";
+import type { Document, Project } from "@/lib/api-types";
+import { documentUploadDetails, projectHref } from "@/lib/projects";
 import { v2ErrorMessage } from "@/services/v2http";
 import { useWorkspace } from "@/components/providers/workspace-provider";
 import { Button } from "@/components/ui/button";
@@ -68,7 +68,7 @@ export function RenameProjectDialog({ project, onClose }: { project: Project; on
   return <ProjectNameDialog title="Rename project" description="A good name makes your research easier to find." initialName={project.name} initialDescription={project.description ?? ""} submitLabel="Save name" onSubmit={rename} onClose={onClose} busy={busy} />;
 }
 
-export function DeleteProjectDialog({ project, onClose, onDeleted }: { project: Project; onClose: () => void; onDeleted?: () => void }) {
+export function DeleteProjectDialog({ project, onClose, onDeleted, savedNoteCount }: { project: Project; onClose: () => void; onDeleted?: () => void; savedNoteCount?: number }) {
   const deleteProject = useWorkspace((state) => state.deleteProject);
   const [busy, setBusy] = useState(false);
   async function remove() {
@@ -86,8 +86,27 @@ export function DeleteProjectDialog({ project, onClose, onDeleted }: { project: 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent>
-        <DialogHeader><DialogTitle>Delete this project?</DialogTitle><DialogDescription>This removes “{project.name}”, its conversations and documents from your workspace. Cleanup of stored PDFs runs in the background and cannot be undone.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Delete this project?</DialogTitle><DialogDescription>This removes “{project.name}”, its conversations, documents and {savedNoteCount != null ? `${savedNoteCount} saved ${savedNoteCount === 1 ? "note" : "notes"}` : "saved notes"} from your workspace. Cleanup of stored PDFs runs in the background and cannot be undone.</DialogDescription></DialogHeader>
         <DialogFooter><Button variant="outline" onClick={onClose}>Keep project</Button><Button variant="destructive" disabled={busy} onClick={() => void remove()}><Trash2 />{busy ? "Deleting…" : "Delete project"}</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function DeleteDocumentDialog({ projectId, document, onClose }: { projectId: string; document: Document; onClose: () => void }) {
+  const deleteDocumentTask = useWorkspace((state) => state.deleteDocumentTask);
+  const [busy, setBusy] = useState(false);
+  async function remove() {
+    setBusy(true);
+    try { await deleteDocumentTask(projectId, document.id); onClose(); toast.success("Document deletion started."); }
+    catch (error) { toast.error(v2ErrorMessage(error)); }
+    finally { setBusy(false); }
+  }
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Delete this document?</DialogTitle><DialogDescription>This permanently removes “{document.fileName}” ({documentUploadDetails(document)}) from this project. Cleanup of the stored PDF runs in the background and cannot be undone.</DialogDescription></DialogHeader>
+        <DialogFooter><Button variant="outline" disabled={busy} onClick={onClose}>Keep document</Button><Button variant="destructive" disabled={busy} onClick={() => void remove()}><Trash2 />{busy ? "Deleting…" : "Delete document"}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );

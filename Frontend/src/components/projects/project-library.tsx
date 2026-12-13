@@ -74,7 +74,7 @@ export function ProjectLibrary() {
       </header>
       <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-6 pt-10 pb-16 sm:pt-16 lg:px-10">
         <div className="mb-9 flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
-          <div><p className="mb-3 text-[10px] font-semibold tracking-[0.18em] text-muted-foreground uppercase">Your personal research space</p><h1 className="text-3xl font-semibold tracking-[-0.045em] sm:text-[38px]">Your Projects</h1><p className="mt-3 text-sm leading-6 text-muted-foreground">Select a project to start chatting with your sources.</p></div>
+          <div><h1 className="text-3xl font-semibold tracking-[-0.045em] sm:text-[38px]">Projects</h1><p className="mt-3 text-sm leading-6 text-muted-foreground">Your personal research space. Select a project to start chatting with your sources.</p></div>
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => setDialog({ kind: "create" })} disabled={!identity} className="h-11 w-fit gap-2 rounded-xl px-5 shadow-xs"><Plus className="size-4" />New Project</Button>
           </div>
@@ -82,11 +82,11 @@ export function ProjectLibrary() {
         <WorkspaceNotices />
         <div className="mt-7 mb-5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
-            <span>{loading ? "Loading projects..." : `${projects.length} ${projects.length === 1 ? "project" : "projects"}`}</span>
+            <span>{loading ? "Loading projects…" : `${projects.length}${nextCursor ? "+" : ""} ${projects.length === 1 ? "project" : "projects"}`}</span>
             <span aria-hidden="true" className="size-0.5 rounded-full bg-muted-foreground/60" />
             <Tooltip><TooltipTrigger asChild><span tabIndex={0} className="flex items-center gap-1.5 rounded-sm"><HardDrive className="size-3" />Your account</span></TooltipTrigger><TooltipContent>Projects, conversations, and saved notes are available across devices. Drafts stay in this browser.</TooltipContent></Tooltip>
           </div>
-          <Select value={sort} onValueChange={setSort}><SelectTrigger aria-label="Sort projects" size="sm" className="border-transparent bg-transparent text-xs text-muted-foreground shadow-none"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="recent">Recently edited</SelectItem><SelectItem value="created">Recently created</SelectItem><SelectItem value="name">Name A–Z</SelectItem></SelectContent></Select>
+          <Select value={sort} onValueChange={setSort}><SelectTrigger aria-label="Sort projects" size="sm" className="border-transparent bg-transparent text-xs text-muted-foreground shadow-none"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="recent">Recently edited</SelectItem><SelectItem value="created">Recently created</SelectItem><SelectItem value="name">Name (ascending)</SelectItem></SelectContent></Select>
         </div>
         {page?.status === "error" ? (
           <div role="alert" className="rounded-2xl border border-destructive/20 bg-card p-8 text-center">
@@ -103,8 +103,8 @@ export function ProjectLibrary() {
             {!projects.length && !deferredSearch ? <GettingStartedCard /> : null}
           </div>
         )}
-        {nextCursor && !loading ? <div className="mt-8 text-center"><Button variant="outline" onClick={() => void loadProjects({ cursor: nextCursor })}>Load more projects</Button></div> : null}
-        {!loading && deferredSearch && !filtered.length ? <div className="rounded-2xl border border-dashed py-16 text-center"><Search className="mx-auto mb-4 size-7 text-muted-foreground" /><h2 className="font-medium">No projects found</h2><p className="mt-2 px-4 text-sm text-muted-foreground">Try another name, or create a project for your next idea.</p><Button variant="outline" onClick={() => setSearch("")} className="mt-5">Clear search</Button></div> : null}
+        {nextCursor && !loading && !(deferredSearch && !filtered.length) ? <div className="mt-8 text-center"><Button variant="outline" onClick={() => void loadProjects({ cursor: nextCursor })}>Load more projects</Button></div> : null}
+        {!loading && deferredSearch && !filtered.length ? <div className="rounded-2xl border border-dashed py-16 text-center"><Search className="mx-auto mb-4 size-7 text-muted-foreground" /><h2 className="font-medium">No projects found</h2><p className="mt-2 px-4 text-sm text-muted-foreground">{nextCursor ? `No loaded projects match “${deferredSearch}”. More projects may match, so load more to keep searching.` : "Try another name, or create a project for your next idea."}</p><div className="mt-5 flex flex-wrap justify-center gap-2">{nextCursor ? <Button variant="outline" onClick={() => void loadProjects({ cursor: nextCursor })}>Load more projects</Button> : null}<Button variant="outline" onClick={() => setSearch("")}>Clear search</Button></div></div> : null}
       </main>
       {dialog?.kind === "create" ? <CreateProjectDialog onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === "rename" ? <RenameProjectDialog project={dialog.project} onClose={() => setDialog(null)} /> : null}

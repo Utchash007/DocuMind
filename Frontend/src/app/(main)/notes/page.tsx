@@ -26,9 +26,8 @@ export default function NotesPage() {
       <main id="main-content" className="mx-auto w-full max-w-4xl flex-1 px-6 pt-10 pb-16 sm:pt-14">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="mb-3 text-[10px] font-semibold tracking-[0.18em] text-muted-foreground uppercase">Your account · all projects</p>
             <h1 className="text-3xl font-semibold tracking-[-0.045em]">Saved notes</h1>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground">Notes are saved with each project. Sign in on any device to read or edit them.</p>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">Saved with each project across your account. Sign in on any device to read or edit them.</p>
           </div>
         </div>
         <WorkspaceNotices />
