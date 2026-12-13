@@ -82,6 +82,15 @@ async function proxy(request: Request, context: ProxyContext) {
       const value = upstream.headers.get(name);
       if (value) responseHeaders.set(name, value);
     }
+    const isPdfFile = isRead && path.length === 5 && path[0] === "projects" && path[2] === "documents" && path[4] === "file";
+    const encoding = upstream.headers.get("content-encoding");
+    if (isPdfFile && (upstream.status === 200 || upstream.status === 206) && (!encoding || encoding.toLowerCase() === "identity") && /^application\/pdf(?:\s*;|$)/i.test(upstream.headers.get("content-type") ?? "")) {
+      const length = upstream.headers.get("content-length");
+      const range = /^bytes (\d+)-(\d+)\/(\d+|\*)$/i.exec(upstream.headers.get("content-range") ?? "");
+      if (length && /^\d+$/.test(length) && Number.isSafeInteger(Number(length)) && (upstream.status === 200 || (range && Number(range[2]) >= Number(range[1]) && Number(range[2]) - Number(range[1]) + 1 === Number(length)))) {
+        responseHeaders.set("content-length", length);
+      }
+    }
     return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
   } catch {
     return Response.json(

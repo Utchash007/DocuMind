@@ -141,3 +141,9 @@ npx tsc --noEmit --incremental false
 Project unit/browser tests, fixtures, both Playwright configurations, test output, and `test:unit`/`test:e2e` scripts were removed by request on 2026-11-11. The direct `@playwright/test` development dependency was also removed. The commands above are the current static checks.
 
 See [development and verification](../README.md#development-and-verification) for the scope of the saved-note checks. Live Appwrite delivery/cookies and PDF-provider connectivity/answer quality require a configured backend. Backend implementation details are in the [mirrored Python reference](../docs/backend/README.md).
+
+## Chat PDF citation reader
+
+Chat citation chips open the private PDF in a right-hand pane on desktop and a full-screen sheet on mobile. The conversation stays mounted. Scroll vertically through the PDF without switching pages manually. The page indicator follows your position, and the reader only draws nearby pages. The reader highlights only unique exact matches on the cited page and keeps the stored quote visible when no location is found. Saved-note citations retain their previous passage dialog.
+
+PDF.js and its same-version local worker are loaded on demand. Verify existing citations, a wrapped sentence, a repeated sentence, page rotation, rapid switching, desktop chat alongside the reader, mobile focus restoration, and the production worker and private full/range requests.

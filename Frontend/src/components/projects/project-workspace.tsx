@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
+import type { OpenCitation } from "@/components/chat/citations";
+import type { Citation } from "@/lib/api-types";
 import { useEffect, useState } from "react";
 import { ArrowLeft, BookOpenText } from "lucide-react";
 import { ConversationChat } from "@/components/projects/conversation-chat";
@@ -13,6 +16,8 @@ import { projectScope } from "@/lib/projects";
 import { useWorkspace } from "@/components/providers/workspace-provider";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+
+const PdfCitationReader = dynamic(() => import("./pdf-citation-reader"));
 
 export function ProjectWorkspace({ projectId, conversationId }: { projectId: string; conversationId?: string | null }) {
   const identity = useWorkspace((state) => state.identity);
@@ -65,16 +70,32 @@ export function ProjectWorkspace({ projectId, conversationId }: { projectId: str
 
 function ProjectShell({ readyDocumentCount }: { readyDocumentCount: number }) {
   const { state, actions } = useProject();
+  const identity = useWorkspace((workspace) => workspace.identity);
+  const scope = JSON.stringify([identity, state.projectId, state.conversationId]);
+  const [selection, setSelection] = useState<{ scope: string; citation: Citation; trigger: HTMLButtonElement; jump: number } | null>(null);
+  const active = selection?.scope === scope ? selection : null;
+  if (selection && selection.scope !== scope) setSelection(null);
+  const openCitation: OpenCitation = (citation, trigger) => {
+    actions.setMobileNavigationOpen(false);
+    setSelection((previous) => ({ scope, citation, trigger, jump: (previous?.jump ?? 0) + 1 }));
+  };
+  function closeCitation() {
+    setSelection(null);
+    requestAnimationFrame(() => {
+      if (active?.trigger.isConnected) active.trigger.focus({ preventScroll: true });
+    });
+  }
   return (
     <Sheet open={state.mobileNavigationOpen} onOpenChange={actions.setMobileNavigationOpen}>
       <div className="flex h-dvh min-h-0 overflow-hidden bg-background">
-        {!state.sidebarCollapsed ? <aside aria-label="Project sources, conversations and notes" className="hidden w-[272px] shrink-0 border-r lg:block xl:w-[288px]"><ProjectSidebar /></aside> : null}
+        {!state.sidebarCollapsed ? <aside aria-label="Project sources, conversations and notes" className={active ? "hidden w-[272px] shrink-0 border-r 2xl:block" : "hidden w-[272px] shrink-0 border-r lg:block xl:w-[288px]"}><ProjectSidebar /></aside> : null}
         <SheetContent side="left" className="gap-0 p-0 data-[side=left]:w-[min(320px,90vw)]" onCloseAutoFocus={(event) => { if (state.panel) event.preventDefault(); }}>
           <SheetTitle className="sr-only">Project navigation</SheetTitle>
           <SheetDescription className="sr-only">Conversations, sources, saved notes, and project guide.</SheetDescription>
           <ProjectSidebar />
         </SheetContent>
-        <main id="main-content" className="flex min-w-0 flex-1 flex-col"><ProjectHeader /><ConversationChat readyDocumentCount={readyDocumentCount} /></main>
+        <main id="main-content" className="flex min-w-0 flex-1 flex-col"><ProjectHeader /><ConversationChat readyDocumentCount={readyDocumentCount} onOpenCitation={openCitation} /></main>
+        {active && <PdfCitationReader key={scope} projectId={state.projectId} citation={active.citation} jump={active.jump} onClose={closeCitation} />}
         <ProjectDialogs />
       </div>
     </Sheet>

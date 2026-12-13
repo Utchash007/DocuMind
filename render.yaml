@@ -1,0 +1,26 @@
+# Render Blueprint for the DocuMind API + PDF worker.
+#
+# The free plan has no background-worker service, so one web service runs both
+# processes through scripts/start-render.sh. That script binds the API to
+# 0.0.0.0:$PORT (Render's default PORT is 10000) and starts the worker.
+#
+# Apply it with New > Blueprint in the Render Dashboard. Render matches an
+# existing service by `name` and updates its settings in place. If your service
+# has a different name, change `name` below or set the same Start Command on the
+# service's Settings page:
+#
+#   bash scripts/start-render.sh
+#
+# Secrets and provider settings stay on the service's Environment page; this
+# file manages only the deploy commands and health check.
+
+services:
+  - type: web
+    name: backend
+    runtime: python
+    plan: free
+    rootDir: Backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: bash scripts/start-render.sh
+    healthCheckPath: /health
+    maxShutdownDelaySeconds: 60

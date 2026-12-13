@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-export function Citations({ citations, projectId }: { citations: Citation[]; projectId?: string }) {
+export type OpenCitation = (citation: Citation, trigger: HTMLButtonElement) => void;
+
+export function Citations({ citations, projectId, onOpenCitation }: { citations: Citation[]; projectId?: string; onOpenCitation?: OpenCitation }) {
   const [active, setActive] = useState<Citation | null>(null);
   return (
     <>
@@ -19,7 +21,7 @@ export function Citations({ citations, projectId }: { citations: Citation[]; pro
               <Button
                 variant="outline" size="sm"
                 aria-label={`View citation from ${citation.fileName}, page ${citation.pageNumber}`}
-                onClick={() => setActive(citation)}
+                onClick={(event) => onOpenCitation ? onOpenCitation(citation, event.currentTarget) : setActive(citation)}
                 className="h-7 gap-1.5 rounded-lg bg-card/80 px-2.5 text-[10px] font-normal text-muted-foreground"
               >
                 <FileText className="size-3" />
