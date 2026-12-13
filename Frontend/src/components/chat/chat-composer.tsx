@@ -2,16 +2,17 @@
 
 import { useId, useState, type FormEvent } from "react";
 import { ArrowUp, Plus, Square } from "lucide-react";
-import { conversationScope } from "@/lib/projects";
+import { conversationScope, sourceAvailabilityCopy, type SourceAvailability } from "@/lib/projects";
 import { useWorkspace } from "@/components/providers/workspace-provider";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-export function ChatComposer({ projectId, conversationId, readyDocumentCount, onAddSources }: {
+export function ChatComposer({ projectId, conversationId, readyDocumentCount, source, onAddSources }: {
   projectId: string;
   conversationId: string;
   readyDocumentCount: number;
+  source: SourceAvailability;
   onAddSources: () => void;
 }) {
   const identity = useWorkspace((state) => state.identity);
@@ -28,6 +29,7 @@ export function ChatComposer({ projectId, conversationId, readyDocumentCount, on
   const [input, setInput] = useState("");
   const [prevDraftKey, setPrevDraftKey] = useState(draftKey);
   const inputId = useId();
+  const sourceStatusId = useId();
 
   // Adjust draft when switching conversations (render-phase, not an effect).
   if (draftKey !== prevDraftKey) {
@@ -58,17 +60,17 @@ export function ChatComposer({ projectId, conversationId, readyDocumentCount, on
         <Textarea
           id={inputId} value={input} onChange={(event) => change(event.target.value)}
           onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }}
-          disabled={!hasSources} maxLength={8000} rows={1}
-          placeholder={hasSources ? "Ask a question about your sources..." : "Add a PDF and wait for it to be ready to start a conversation..."}
+          disabled={!hasSources} aria-describedby={sourceStatusId} maxLength={8000} rows={1}
+          placeholder={hasSources ? "Ask a question about your sources..." : undefined}
           className="max-h-40 min-h-14 resize-none rounded-2xl border-0 bg-transparent! px-4 pt-4 pb-2 text-sm shadow-none focus-visible:ring-0 disabled:opacity-70 sm:px-5"
         />
         <div className="flex items-center justify-between gap-3 px-3 pt-1 pb-3 sm:px-4">
           <div className="flex items-center gap-2">
             <Tooltip><TooltipTrigger asChild><Button type="button" variant="ghost" size="icon-sm" aria-label="Add sources to project" onClick={onAddSources} className="text-muted-foreground"><Plus /></Button></TooltipTrigger><TooltipContent>Add PDF sources</TooltipContent></Tooltip>
-            <span className="text-[10px] text-muted-foreground">{readyDocumentCount} {readyDocumentCount === 1 ? "ready source" : "ready sources"}</span>
+            <span id={sourceStatusId} className="text-xs text-muted-foreground">{hasSources ? readyDocumentCount + (readyDocumentCount === 1 ? " ready source" : " ready sources") : sourceAvailabilityCopy[source]}</span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="hidden text-[10px] text-muted-foreground/75 sm:inline">Shift + Enter for a new line</span>
+            <span className="hidden text-xs text-muted-foreground sm:inline">Shift + Enter for a new line</span>
             {pending ? (
               <Button type="button" variant="secondary" size="icon" aria-label="Stop response" onClick={() => stopMessage(projectId, conversationId)} className="size-9 rounded-xl"><Square className="size-3.5 fill-current" /></Button>
             ) : (

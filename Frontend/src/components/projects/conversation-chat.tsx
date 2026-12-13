@@ -9,7 +9,7 @@ import { BrandMark } from "@/components/brand";
 import { ChatComposer } from "@/components/chat/chat-composer";
 import { ChatMessage } from "@/components/chat/chat-message";
 import { useProject } from "@/components/projects/project-provider";
-import { conversationScope, projectScope } from "@/lib/projects";
+import { conversationScope, projectScope, sourceAvailability, sourceAvailabilityCopy, type SourceAvailability } from "@/lib/projects";
 import { useWorkspace } from "@/components/providers/workspace-provider";
 import { WorkspaceNotices } from "@/components/workspace-notices";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,11 @@ const emptyMessages: Message[] = [];
 export function ConversationChat({ readyDocumentCount, onOpenCitation }: { readyDocumentCount: number; onOpenCitation?: OpenCitation }) {
   const { state: { project, conversationId }, actions } = useProject();
   const identity = useWorkspace((state) => state.identity);
+  const documentsPage = useWorkspace((state) => identity ? state.documentsByScope[projectScope(identity, project.id)] : undefined);
+  const isUploading = useWorkspace((state) => state.isUploading && state.uploadingProjectId === project.id);
+  const loadDocuments = useWorkspace((state) => state.loadDocuments);
+  const source = sourceAvailability(documentsPage, readyDocumentCount, isUploading);
+  const retrySources = () => { void loadDocuments(project.id, { reset: true }); };
   const activeId = conversationId ?? "";
   const messages = useWorkspace((state) => (identity && activeId ? state.messagesByScope[conversationScope(identity, project.id, activeId)]?.items ?? emptyMessages : emptyMessages));
   const nextCursor = useWorkspace((state) => (identity && activeId ? state.messagesByScope[conversationScope(identity, project.id, activeId)]?.nextCursor ?? null : null));
@@ -85,7 +90,7 @@ export function ConversationChat({ readyDocumentCount, onOpenCitation }: { ready
     } finally { setOlderBusy(false); }
   }
 
-  if (!activeId) return <ProjectHome readyDocumentCount={readyDocumentCount} />;
+  if (!activeId) return <ProjectHome readyDocumentCount={readyDocumentCount} source={source} onReloadSources={retrySources} />;
 
   return (
     <>
@@ -116,7 +121,7 @@ export function ConversationChat({ readyDocumentCount, onOpenCitation }: { ready
         ) : !messages.length && messagesStatus !== "ready" ? (
           <div role="status" className="mx-auto flex w-full max-w-[760px] items-center gap-3 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Loading conversation…</div>
         ) : !messages.length ? (
-          <EmptyChat readyDocumentCount={readyDocumentCount} onAddSources={() => actions.openPanel({ kind: "upload" })} />
+          <EmptyChat readyDocumentCount={readyDocumentCount} source={source} onReloadSources={retrySources} onAddSources={() => actions.openPanel({ kind: "upload" })} />
         ) : (
           <>
             {messagesStatus === "error" ? (
@@ -144,17 +149,26 @@ export function ConversationChat({ readyDocumentCount, onOpenCitation }: { ready
             <p className="mt-1.5 text-xs leading-6 text-muted-foreground">{error?.message ?? "The latest question was interrupted. You can retry it without creating another turn."}</p>
             <div className="mt-3 flex gap-2">
               {retryable ? <Button variant="outline" size="sm" disabled={!readyDocumentCount} onClick={() => void retryMessage(project.id, activeId)}><RotateCcw className="size-3.5" />Retry question</Button> : null}
-              {error?.code === "no_ready_sources" ? <Button variant="ghost" size="sm" onClick={() => actions.openPanel({ kind: "upload" })}><FileUp className="size-3.5" />Add a ready PDF</Button> : null}
             </div>
           </div>
         ) : null}
       </div>
-      <ChatComposer projectId={project.id} conversationId={activeId} readyDocumentCount={readyDocumentCount} onAddSources={() => actions.openPanel({ kind: "upload" })} />
+      {(source === "error" || source === "partial" || (source === "ready" && documentsPage?.status === "error")) && (messages.length > 0 || messagesStatus !== "ready" || source === "ready") ? (
+        <div className="mx-auto w-full max-w-[760px] px-4 pt-2 sm:px-8"><SourceNotice source={source === "ready" ? "error" : source} onReload={retrySources} /></div>
+      ) : null}
+      <ChatComposer projectId={project.id} conversationId={activeId} readyDocumentCount={readyDocumentCount} source={source} onAddSources={() => actions.openPanel({ kind: "upload" })} />
     </>
   );
 }
 
-function EmptyChat({ readyDocumentCount, onAddSources }: { readyDocumentCount: number; onAddSources: () => void }) {
+function SourceNotice({ source, onReload }: { source: SourceAvailability; onReload: () => void }) {
+  return <div className="mt-3 text-sm leading-6 text-muted-foreground">
+    <p role="status">{sourceAvailabilityCopy[source]}</p>
+    {source === "error" || source === "partial" ? <Button variant="outline" size="sm" className="mt-3" onClick={onReload}><RotateCcw />{source === "error" ? "Retry loading sources" : "Check all sources"}</Button> : null}
+  </div>;
+}
+
+function EmptyChat({ readyDocumentCount, source, onReloadSources, onAddSources }: { readyDocumentCount: number; source: SourceAvailability; onReloadSources: () => void; onAddSources: () => void }) {
   const { state: { project, conversationId } } = useProject();
   const sendMessage = useWorkspace((state) => state.sendMessage);
   const hasSources = readyDocumentCount > 0;
@@ -167,8 +181,9 @@ function EmptyChat({ readyDocumentCount, onAddSources }: { readyDocumentCount: n
       <div className="text-center">
         <BrandMark className="mb-6 size-12 rounded-2xl" />
         <h2 className="text-[27px] leading-tight font-semibold tracking-[-0.045em] sm:text-[34px]">What would you like to know?</h2>
-        <p className="mt-3 text-sm leading-6 text-muted-foreground">Ask a question about your uploaded sources.</p>
-        {!hasSources ? <Button onClick={onAddSources} className="mt-6 h-10 gap-2 rounded-xl px-4"><FileUp className="size-4" />Add your first PDF</Button> : <p className="mt-4 text-[10px] text-muted-foreground">A conversation grounded in {readyDocumentCount} {readyDocumentCount === 1 ? "ready source" : "ready sources"}.</p>}
+        <SourceNotice source={source} onReload={onReloadSources} />
+        {source === "empty" || source === "failed" ? <Button onClick={onAddSources} className="mt-6 h-10 gap-2 rounded-xl px-4"><FileUp className="size-4" />{source === "empty" ? "Add your first PDF" : "Add another PDF"}</Button> : null}
+        {hasSources ? <p className="mt-4 text-xs text-muted-foreground">A conversation grounded in {readyDocumentCount} {readyDocumentCount === 1 ? "ready source" : "ready sources"}.</p> : null}
       </div>
       <div className="mt-9 grid gap-3 sm:grid-cols-2 sm:gap-4">
         <button disabled={!hasSources || !conversationId} onClick={() => void start("Summarize the main ideas and key findings across the sources in this project. Include supporting citations.")} className="group rounded-xl border bg-card/65 p-5 text-left transition-colors hover:bg-card disabled:cursor-default disabled:opacity-55"><span className="mb-5 flex items-center justify-between"><FileText className="size-4 text-muted-foreground" /><ArrowUpRight className="size-3.5 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></span><span className="block text-sm font-medium">Summarize all sources</span><span className="mt-2 block text-xs leading-5 text-muted-foreground">Get a high-level overview of everything you’ve uploaded.</span></button>
@@ -179,7 +194,7 @@ function EmptyChat({ readyDocumentCount, onAddSources }: { readyDocumentCount: n
   );
 }
 
-export function ProjectHome({ readyDocumentCount }: { readyDocumentCount: number }) {
+function ProjectHome({ readyDocumentCount, source, onReloadSources }: { readyDocumentCount: number; source: SourceAvailability; onReloadSources: () => void }) {
   const { state: { project }, actions } = useProject();
   const identity = useWorkspace((state) => state.identity);
   const conversationsPage = useWorkspace((state) => (identity ? state.conversationsByScope[projectScope(identity, project.id)] : undefined));
@@ -192,7 +207,8 @@ export function ProjectHome({ readyDocumentCount }: { readyDocumentCount: number
         <WorkspaceNotices />
         <section aria-label="Project overview" className="mt-2 text-center">
           <h2 className="text-2xl font-semibold tracking-tight">{project.name}</h2>
-          <p className="mt-2 text-sm text-muted-foreground">{readyDocumentCount} of {documentsCount}{documentsPage?.nextCursor ? "+" : ""} sources ready</p>
+          {source === "ready" ? <p className="mt-2 text-sm text-muted-foreground">{readyDocumentCount} of {documentsCount}{documentsPage?.nextCursor ? "+" : ""} sources ready</p> : null}
+          {source !== "ready" || documentsPage?.status === "error" ? <SourceNotice source={documentsPage?.status === "error" ? "error" : source} onReload={onReloadSources} /> : null}
           <p className="mt-1 text-sm text-muted-foreground">{conversations.length}{conversationsPage?.nextCursor ? "+" : ""} {conversations.length === 1 ? "conversation" : "conversations"}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <Button onClick={() => actions.openPanel({ kind: "conversation-create" })}><FileUp className="size-4" />New conversation</Button>

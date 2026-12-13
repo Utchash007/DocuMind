@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
-import { ArrowRight, BookOpenText, CircleHelp, FileUp, HardDrive, Plus, Search, Sparkles, X } from "lucide-react";
+import { BookOpenText, CircleHelp, HardDrive, Plus, Search, X } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { AccountMenu } from "@/components/account-menu";
 import { ProjectCard } from "@/components/projects/project-card";
@@ -98,7 +98,6 @@ export function ProjectLibrary() {
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading projects">{[0, 1, 2].map((id) => <Skeleton key={id} className="h-60 rounded-2xl" />)}</div>
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {!deferredSearch ? <button onClick={() => setDialog({ kind: "create" })} className="group flex min-h-60 flex-col items-center justify-center rounded-2xl border border-dashed border-foreground/20 bg-card/25 p-6 text-center transition-colors hover:border-foreground/40 hover:bg-card/70"><span className="mb-5 flex size-12 items-center justify-center rounded-full border bg-card shadow-xs transition-transform group-hover:scale-105"><Plus className="size-5 text-foreground/70" strokeWidth={1.5} /></span><h2 className="font-medium">Create Project</h2><p className="mt-2 text-xs text-muted-foreground">Upload sources to begin</p></button> : null}
             {filtered.map((project) => <ProjectCard key={project.id} project={project} onRename={() => setDialog({ kind: "rename", project })} onDelete={() => setDialog({ kind: "delete", project })} />)}
             {!projects.length && !deferredSearch ? <GettingStartedCard /> : null}
           </div>
@@ -115,11 +114,10 @@ export function ProjectLibrary() {
 
 function GettingStartedCard() {
   return (
-    <Card className="justify-center rounded-2xl bg-card/40 p-7 shadow-none ring-border/70 lg:col-span-2">
-      <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><Sparkles className="size-3.5" />A clearer way to think</div>
-      <h2 className="mt-1 text-xl font-medium tracking-tight">Big ideas start with a few good sources.</h2>
-      <p className="max-w-md text-sm leading-6 text-muted-foreground">Gather your PDFs in a project. Ask questions, connect the dots, and turn useful answers into lasting notes.</p>
-      <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground"><span className="flex items-center gap-1.5"><FileUp className="size-3.5" />Add sources</span><ArrowRight className="size-3" /><span className="flex items-center gap-1.5"><Sparkles className="size-3.5" />Find insight</span><ArrowRight className="size-3" /><span className="flex items-center gap-1.5"><BookOpenText className="size-3.5" />Keep what matters</span></div>
+    <Card className="col-span-full gap-3 rounded-2xl bg-card/40 p-7 shadow-none ring-border/70 sm:p-9">
+      <BookOpenText aria-hidden="true" className="size-6 text-muted-foreground" />
+      <h2 className="text-xl font-medium tracking-tight">No projects yet</h2>
+      <p className="max-w-md text-sm leading-6 text-muted-foreground">Create a project, add a PDF, ask a question, and check the cited page to verify the answer.</p>
     </Card>
   );
 }

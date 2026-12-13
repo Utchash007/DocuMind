@@ -72,6 +72,34 @@ export function documentStatusLabel(status: Document["status"]): string {
   }
 }
 
+export const sourceAvailabilityCopy = {
+  ready: "Ask a question about your sources.",
+  loading: "Checking your sources…",
+  empty: "Add a PDF to start asking questions.",
+  uploading: "Your PDFs are uploading.",
+  processing: "Your PDFs are processing. You can ask a question when one is ready.",
+  failed: "No PDF is ready. Open Sources to retry processing, or add another PDF.",
+  error: "Your sources could not be loaded.",
+  partial: "More sources may be available. Check all sources to see if one is ready.",
+} as const;
+
+export type SourceAvailability = keyof typeof sourceAvailabilityCopy;
+
+export function sourceAvailability(
+  page: { status: "idle" | "loading" | "ready" | "error"; nextCursor: string | null; items: readonly { status: Document["status"] }[] } | undefined,
+  readyCount: number,
+  uploading = false,
+): SourceAvailability {
+  if (readyCount > 0) return "ready";
+  if (page?.status === "error") return "error";
+  if (uploading) return "uploading";
+  if (page?.items.some(({ status }) => status === "Pending" || status === "Processing")) return "processing";
+  if (!page || page.status !== "ready") return "loading";
+  if (page.nextCursor) return "partial";
+  if (page.items.some(({ status }) => status === "Failed")) return "failed";
+  return "empty";
+}
+
 /** Label details that tell same-name PDFs apart in confirmations. */
 export function documentUploadDetails(document: Document): string {
   const uploaded = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(document.createdAt));
