@@ -6,7 +6,7 @@ import { Bookmark, BookmarkCheck, Copy, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import type { Message } from "@/lib/api-types";
 import { isAbortError, v2ErrorMessage } from "@/services/v2http";
-import { Citations } from "@/components/chat/citations";
+import { Citations, type OpenCitation } from "@/components/chat/citations";
 import { useWorkspace } from "@/components/providers/workspace-provider";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,7 +14,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 
 const Markdown = dynamic(() => import("@/components/chat/markdown"), { loading: () => <Skeleton className="h-20 w-full" /> });
 
-export function ChatMessage({ message, projectId }: { message: Message; projectId: string }) {
+export function ChatMessage({ message, projectId, onOpenCitation }: { message: Message; projectId: string; onOpenCitation?: OpenCitation }) {
   if (message.role === "user") {
     const failed = message.generationStatus === "failed" || message.generationStatus === "cancelled";
     return (
@@ -34,10 +34,10 @@ export function ChatMessage({ message, projectId }: { message: Message; projectI
   if (message.role === "system") {
     return <article aria-label="System note" className="message-item text-xs text-muted-foreground">{message.content}</article>;
   }
-  return <AssistantMessage message={message} projectId={projectId} />;
+  return <AssistantMessage message={message} projectId={projectId} onOpenCitation={onOpenCitation} />;
 }
 
-function AssistantMessage({ message, projectId }: { message: Message; projectId: string }) {
+function AssistantMessage({ message, projectId, onOpenCitation }: { message: Message; projectId: string; onOpenCitation?: OpenCitation }) {
   const saved = useWorkspace((state) => state.notes.find((note) => note.projectId === projectId && note.sourceMessageId === message.id));
   const notesReady = useWorkspace((state) => state.notesStatus === "ready");
   const bookmarkAnswer = useWorkspace((state) => state.bookmarkAnswer);
@@ -62,7 +62,7 @@ function AssistantMessage({ message, projectId }: { message: Message; projectId:
       <div className="min-w-0 flex-1">
         <p className="mb-3 flex items-center gap-2 text-xs font-semibold">DocuMind<span className="text-[10px] font-normal text-muted-foreground">Grounded in your sources</span></p>
         <Markdown text={message.content} />
-        {message.citations?.length ? <div className="mt-4"><Citations citations={message.citations} projectId={projectId} /></div> : null}
+        {message.citations?.length ? <div className="mt-4"><Citations citations={message.citations} projectId={projectId} onOpenCitation={onOpenCitation} /></div> : null}
         <div className="mt-3 flex items-center gap-1">
           <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" onClick={() => void copy()} aria-label="Copy answer" className="text-muted-foreground"><Copy className="size-3.5" /></Button></TooltipTrigger><TooltipContent>Copy answer</TooltipContent></Tooltip>
           <Button

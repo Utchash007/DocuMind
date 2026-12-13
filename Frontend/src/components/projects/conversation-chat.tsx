@@ -1,5 +1,7 @@
 "use client";
 
+import type { OpenCitation } from "@/components/chat/citations";
+
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, FileText, FileUp, Layers3, Loader2, RotateCcw, Sparkles, Square } from "lucide-react";
 import type { Message } from "@/lib/api-types";
@@ -14,7 +16,7 @@ import { Button } from "@/components/ui/button";
 
 const emptyMessages: Message[] = [];
 
-export function ConversationChat({ readyDocumentCount }: { readyDocumentCount: number }) {
+export function ConversationChat({ readyDocumentCount, onOpenCitation }: { readyDocumentCount: number; onOpenCitation?: OpenCitation }) {
   const { state: { project, conversationId }, actions } = useProject();
   const identity = useWorkspace((state) => state.identity);
   const activeId = conversationId ?? "";
@@ -96,7 +98,7 @@ export function ConversationChat({ readyDocumentCount }: { readyDocumentCount: n
           <EmptyChat readyDocumentCount={readyDocumentCount} onAddSources={() => actions.openPanel({ kind: "upload" })} />
         ) : (
           <div role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions" className="mx-auto flex w-full max-w-[760px] flex-col gap-8 pt-3 pb-4">
-            {messages.map((message) => <ChatMessage key={message.id} message={message} projectId={project.id} />)}
+            {messages.map((message) => <ChatMessage key={message.id} message={message} projectId={project.id} onOpenCitation={onOpenCitation} />)}
           </div>
         )}
         {pending ? (
