@@ -1,14 +1,16 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · redesign: polish
- * nav: kept shell · signature: answer checked against the cited PDF page, kept · states: loading, error with retry, empty only when ready
- * paper: oklch(0.9745 0.0079 253.8524) · accent: oklch(0.2038 0.0264 260.9332) · display: ui-sans-serif · body: ui-sans-serif
- * axes: light/grotesk-sans/cool · posture: restrained · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P6 H6 E4 S5 R5 V5 · weakest: E, failed loads read as empty states and one tap could delete; added confirmations, per-list error and retry states, pagination, and resumed processing polls */
-/* Hallmark · dismissed 48 · the .dark block is a declared theme block beside :root here, and the scanner only tokenises :root custom properties */
-/* Hallmark · dismissed 7b · the black shadow token feeds only translucent shadow layers in the token block, never a solid surface colour */
-/* Hallmark · dismissed 29 · both scrims sit behind real modal dialogs and sheets that trap focus, so the translucent blur is elevation over a page, not a glass surface */
-/* Hallmark · dismissed 49 · the flagged buttons pair a short heading with a description that must wrap at narrow widths, and the heading itself stays visible */
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand · redesign: full
+ * hero: Stage (/welcome) · nav: library tabs and project sidebar · signature: annotated passage with a working citation
+ * states: loading, empty, error and ready · paper: oklch(0.9745 0.0079 253.8524) · accent: oklch(0.2038 0.0264 260.9332)
+ * display: Georgia · body: ui-sans-serif · axes: light/serif/cool · posture: restrained · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V4 · weakest: S, made the sample citation open the exact passage in the app's dialog */
+/* Hallmark · dismissed 29 · scrims isolate the focus-trapped Radix dialog and mobile sheet above the project. */
+/* Hallmark · dismissed 49 · chat prompt buttons have a short heading and a separate explanation that wraps at narrow widths. */
+/* Hallmark · reworded "Make room for understanding." to "Getting started" · 19 replaces the generic welcome slogan with the help topic */
+/* Hallmark · hero-review: fix · mobile citation fit resolved at 375 x 812 */
+/* Hallmark · finish-review: subagent · revised signed-in prompts, book bindings and mobile line breaks */
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./tokens.css";
 
 @custom-variant dark (&:is(.dark *));
 @custom-variant data-open (&:where([data-state="open"], [data-open]:not([data-open="false"])));
@@ -82,6 +84,10 @@ body {
 }
 
 @theme inline {
+  --color-reference: var(--reference);
+  --color-highlight: var(--highlight);
+  --color-pencil: var(--pencil);
+  --color-ready: var(--ready);
   --font-heading: var(--font-sans);
   --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   --color-sidebar-ring: var(--sidebar-ring);
@@ -123,7 +129,7 @@ body {
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-serif: Georgia, ui-serif, Cambria, "Times New Roman", Times, serif;
   --radius: 0.625rem;
   --tracking-tighter: calc(var(--tracking-normal) - 0.05em);
   --tracking-tight: calc(var(--tracking-normal) - 0.025em);
@@ -150,118 +156,12 @@ body {
   --color-destructive-foreground: var(--destructive-foreground);
 }
 
-:root {
-  --background: oklch(0.9745 0.0079 253.8524);
-  --foreground: oklch(0.1443 0.0191 261.1564);
-  --card: oklch(0.9897 0.0051 247.8755);
-  --card-foreground: oklch(0.1443 0.0191 261.1564);
-  --popover: oklch(0.9897 0.0051 247.8755);
-  --popover-foreground: oklch(0.1443 0.0191 261.1564);
-  --primary: oklch(0.2038 0.0264 260.9332);
-  --primary-foreground: oklch(0.9851 0 0);
-  --secondary: oklch(0.9442 0.0137 258.3455);
-  --secondary-foreground: oklch(0.2038 0.0264 260.9332);
-  --muted: oklch(0.9442 0.0137 258.3455);
-  --muted-foreground: oklch(0.5195 0.0188 262.6912);
-  --accent: oklch(0.9442 0.0137 258.3455);
-  --accent-foreground: oklch(0.2038 0.0264 260.9332);
-  --destructive: oklch(0.5770 0.2450 27.3250);
-  --border: oklch(0.9013 0.0156 257.2001);
-  --input: oklch(0.62 0.0220 257.4949);
-  --ring: oklch(0.6 0.0220 257.4949);
-  --chart-1: oklch(0.8100 0.1000 252);
-  --chart-2: oklch(0.6200 0.1900 260);
-  --chart-3: oklch(0.5500 0.2200 263);
-  --chart-4: oklch(0.4900 0.2200 264);
-  --chart-5: oklch(0.4200 0.1800 266);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.9601 0.0103 261.7889);
-  --sidebar-foreground: oklch(0.1443 0.0191 261.1564);
-  --sidebar-primary: oklch(0.2038 0.0264 260.9332);
-  --sidebar-primary-foreground: oklch(0.9851 0 0);
-  --sidebar-accent: oklch(0.9442 0.0137 258.3455);
-  --sidebar-accent-foreground: oklch(0.2038 0.0264 260.9332);
-  --sidebar-border: oklch(0.9013 0.0156 257.2001);
-  --sidebar-ring: oklch(0.6 0.0220 257.4949);
-  --destructive-foreground: oklch(1 0 0);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
-  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  --shadow-color: oklch(0 0 0);
-  --shadow-opacity: 0.1;
-  --shadow-blur: 3px;
-  --shadow-spread: 0px;
-  --shadow-offset-x: 0;
-  --shadow-offset-y: 1px;
-  --letter-spacing: 0em;
-  --spacing: 0.25rem;
-  --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
-  --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
-  --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
-  --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
-  --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10);
-  --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10);
-  --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10);
-  --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
-  --tracking-normal: 0em;
-}
-
-.dark {
-  --background: oklch(0.2292 0.0304 259.0329);
-  --foreground: oklch(0.9392 0.0101 238.5151);
-  --card: oklch(0.2610 0.0307 254.7604);
-  --card-foreground: oklch(0.9392 0.0101 238.5151);
-  --popover: oklch(0.2897 0.0338 255.7937);
-  --popover-foreground: oklch(0.9392 0.0101 238.5151);
-  --primary: oklch(0.8993 0.0119 239.9205);
-  --primary-foreground: oklch(0.2494 0.0304 256.8623);
-  --secondary: oklch(0.3056 0.0334 255.7755);
-  --secondary-foreground: oklch(0.9392 0.0101 238.5151);
-  --muted: oklch(0.2947 0.0308 258.3315);
-  --muted-foreground: oklch(0.6604 0.0245 248.1982);
-  --accent: oklch(0.3438 0.0389 254.6348);
-  --accent-foreground: oklch(0.9392 0.0101 238.5151);
-  --destructive: oklch(0.7040 0.1910 22.2160);
-  --border: oklch(0.3299 0.0322 257.6775);
-  --input: oklch(0.5805 0.0297 251.8232);
-  --ring: oklch(0.5805 0.0297 251.8232);
-  --chart-1: oklch(0.8100 0.1000 252);
-  --chart-2: oklch(0.6200 0.1900 260);
-  --chart-3: oklch(0.5500 0.2200 263);
-  --chart-4: oklch(0.4900 0.2200 264);
-  --chart-5: oklch(0.4200 0.1800 266);
-  --sidebar: oklch(0.2452 0.0305 256.8649);
-  --sidebar-foreground: oklch(0.9392 0.0101 238.5151);
-  --sidebar-primary: oklch(0.4887 0.2427 263.9688);
-  --sidebar-primary-foreground: oklch(0.9851 0 0);
-  --sidebar-accent: oklch(0.3056 0.0334 255.7755);
-  --sidebar-accent-foreground: oklch(0.9392 0.0101 238.5151);
-  --sidebar-border: oklch(0.3053 0.0296 254.6806);
-  --sidebar-ring: oklch(0.5805 0.0297 251.8232);
-  --destructive-foreground: oklch(0.9850 0 0);
-  --radius: 0.625rem;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
-  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  --shadow-color: oklch(0 0 0);
-  --shadow-opacity: 0.1;
-  --shadow-blur: 3px;
-  --shadow-spread: 0px;
-  --shadow-offset-x: 0;
-  --shadow-offset-y: 1px;
-  --letter-spacing: 0em;
-  --spacing: 0.25rem;
-  --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
-  --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
-  --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
-  --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
-  --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10);
-  --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10);
-  --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10);
-  --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
-}
-
 @layer base {
+  :is(h1, h2, h3, h4) {
+    overflow-wrap: break-word;
+    min-width: 0;
+    text-wrap: balance;
+  }
   * {
     @apply border-border outline-ring/50;
   }
@@ -280,12 +180,22 @@ body {
   [role="button"]:not([aria-disabled="true"]) {
     cursor: pointer;
   }
+  a:active { text-decoration: underline; }
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 3px;
   }
   ::selection {
-    background: var(--secondary);
-    color: var(--secondary-foreground);
+    background: var(--highlight);
+    color: var(--foreground);
+  }
+}
+
+@layer components {
+  .page-width {
+    width: 100%;
+    max-width: var(--container);
+    margin-inline: auto;
+    padding-inline: var(--gutter);
   }
 }

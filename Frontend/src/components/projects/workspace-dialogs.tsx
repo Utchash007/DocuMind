@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, BookOpenText, Check, Copy, Download, FileText, GraduationCap, HelpCircle, RotateCcw, Share2, Sparkles, Trash2 } from "lucide-react";
+import { ArrowUpRight, BookOpenText, Check, Copy, Download, FileText, GraduationCap, HelpCircle, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { documentStatusLabel, documentUploadDetails, markdownFilename, projectMarkdown, conversationHref, conversationMarkdown } from "@/lib/projects";
 import type { Message, Note } from "@/lib/api-types";
@@ -101,9 +101,9 @@ function DocumentDialog({ documentId }: { documentId: string }) {
   }
   return (
     <Dialog open onOpenChange={(open) => { if (!open) actions.closePanel(); }}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:p-6 sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 pr-6"><FileText className="size-4 shrink-0" /><span className="truncate">{document.fileName}</span></DialogTitle>
+          <DialogTitle className="flex min-w-0 items-center gap-2 pr-6 font-serif text-2xl font-normal tracking-tight"><FileText className="size-5 shrink-0 text-reference" /><span className="truncate">{document.fileName}</span></DialogTitle>
           <DialogDescription>{documentStatusLabel(document.status)}{document.chunkCount ? ` · ${document.chunkCount} chunks` : ""}{document.processingError ? ` — ${document.processingError}` : ""}. Original PDF for {project.name}.</DialogDescription>
         </DialogHeader>
         {document.status === "Completed" ? (
@@ -115,7 +115,7 @@ function DocumentDialog({ documentId }: { documentId: string }) {
         )}
         {confirmDelete ? (
           <div role="alert" className="space-y-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
-            <p className="text-sm text-foreground">Delete “{document.fileName}” ({documentUploadDetails(document)})? This permanently removes it from this project and queues cleanup of the stored PDF. It cannot be undone.</p>
+            <p className="text-sm text-foreground wrap-anywhere">Delete “{document.fileName}” ({documentUploadDetails(document)})? This permanently removes it from this project and queues cleanup of the stored PDF. It cannot be undone.</p>
             <div className="flex flex-wrap justify-end gap-2">
               <Button type="button" variant="outline" autoFocus disabled={busy} onClick={() => { setConfirmDelete(false); requestAnimationFrame(() => deleteTriggerRef.current?.focus({ preventScroll: true })); }}>Keep document</Button>
               <Button type="button" variant="destructive" disabled={busy} onClick={() => void remove()}><Trash2 className="size-3.5" />{busy ? "Deleting…" : "Delete document"}</Button>
@@ -160,18 +160,18 @@ function NoteDialog({ original }: { original?: Note }) {
   }
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) actions.closePanel(); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader><DialogTitle className="text-lg font-semibold">{original ? "Your saved note" : "Keep a thought"}</DialogTitle><DialogDescription>{original ? "Make this insight your own. Markdown is supported." : "Capture an idea or connection. Your note is saved with this project across devices."}</DialogDescription></DialogHeader>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:p-6 sm:max-w-2xl">
+        <DialogHeader><DialogTitle className="pr-7 font-serif text-2xl font-normal tracking-tight">{original ? "Your saved note" : "Keep a thought"}</DialogTitle><DialogDescription>{original ? "Make this insight your own. Markdown is supported." : "Capture an idea or connection. Your note is saved with this project across devices."}</DialogDescription></DialogHeader>
         <form onSubmit={(event: FormEvent) => { event.preventDefault(); void persist(); }} className="space-y-4" aria-busy={busy}>
           <fieldset disabled={busy} className="space-y-4">
-            <div className="space-y-2"><label htmlFor={`${id}-title`} className="text-xs font-medium">Title</label><Input id={`${id}-title`} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Give your note a title" maxLength={120} required className="h-10" /></div>
-            <Tabs defaultValue="write" className="gap-3"><TabsList><TabsTrigger value="write">Write</TabsTrigger><TabsTrigger value="preview">Preview</TabsTrigger></TabsList><TabsContent value="write"><label htmlFor={`${id}-text`} className="sr-only">Note content</label><Textarea id={`${id}-text`} value={text} onChange={(event) => setText(event.target.value)} placeholder="What’s worth remembering?" maxLength={30000} required className="max-h-80 min-h-56 leading-7" /></TabsContent><TabsContent value="preview" className="max-h-80 min-h-56 overflow-y-auto rounded-lg border p-4">{text.trim() ? <Markdown text={text} /> : <p className="text-sm text-muted-foreground">Your formatted note will appear here.</p>}</TabsContent></Tabs>
+            <div className="space-y-2"><label htmlFor={`${id}-title`} className="text-xs font-medium">Title</label><Input id={`${id}-title`} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Give your note a title" maxLength={120} required className="h-11" /></div>
+            <Tabs defaultValue="write" className="gap-3"><TabsList><TabsTrigger value="write">Write</TabsTrigger><TabsTrigger value="preview">Preview</TabsTrigger></TabsList><TabsContent value="write"><label htmlFor={`${id}-text`} className="sr-only">Note content</label><Textarea id={`${id}-text`} value={text} onChange={(event) => setText(event.target.value)} placeholder="What’s worth remembering?" maxLength={30000} required className="max-h-80 min-h-56 bg-background p-4 leading-7 md:text-base" /></TabsContent><TabsContent value="preview" className="max-h-80 min-h-56 overflow-y-auto rounded-lg border p-4">{text.trim() ? <Markdown text={text} /> : <p className="text-sm text-muted-foreground">Your formatted note will appear here.</p>}</TabsContent></Tabs>
           </fieldset>
           {original?.citations.length ? <Citations citations={original.citations} projectId={project.id} /> : null}
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
           {confirmDelete && original ? (
             <div role="alert" className="space-y-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
-              <p className="text-sm text-foreground">Delete “{original.title}”? This permanently removes this saved note from the project. It cannot be undone.</p>
+              <p className="text-sm text-foreground wrap-anywhere">Delete “{original.title}”? This permanently removes this saved note from the project. It cannot be undone.</p>
               <div className="flex flex-wrap justify-end gap-2">
                 <Button type="button" variant="outline" autoFocus disabled={busy} onClick={() => { setConfirmDelete(false); requestAnimationFrame(() => deleteTriggerRef.current?.focus({ preventScroll: true })); }}>Keep note</Button>
                 <Button type="button" variant="destructive" disabled={busy} onClick={() => void persist(true)}><Trash2 />{busy ? "Deleting…" : "Delete note"}</Button>
@@ -218,9 +218,9 @@ function GuideDialog() {
   }
   return (
     <Dialog open onOpenChange={(open) => { if (!open) actions.closePanel(); }}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader><span className="mb-2 flex size-10 items-center justify-center rounded-xl bg-secondary"><Sparkles className="size-5" /></span><DialogTitle className="text-xl font-semibold tracking-tight">A fresh perspective on your sources</DialogTitle><DialogDescription>Choose a guide to generate in your conversation. You can save the result as a note.</DialogDescription></DialogHeader>
-        <fieldset className="space-y-2"><legend className="sr-only">Guide format</legend>{guideOptions.map(({ id, icon: Icon, title, text }) => <label key={id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors hover:bg-muted/50 ${selected === id ? "border-primary/35 bg-secondary/50" : ""}`}><input type="radio" name="guide-format" value={id} checked={selected === id} onChange={() => setSelected(id)} className="mt-1 accent-primary" /><Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span><span className="block text-sm font-medium">{title}</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{text}</span></span></label>)}</fieldset>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg sm:p-6">
+        <DialogHeader><DialogTitle className="pr-7 font-serif text-2xl font-normal tracking-tight">A fresh perspective on your sources</DialogTitle><DialogDescription>Choose a guide to generate in your conversation. You can save the result as a note.</DialogDescription></DialogHeader>
+        <fieldset className="space-y-2"><legend className="sr-only">Guide format</legend>{guideOptions.map(({ id, icon: Icon, title, text }) => <label key={id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors hover:bg-muted/50 ${selected === id ? "border-reference/50 bg-reference/10" : ""}`}><input type="radio" name="guide-format" value={id} checked={selected === id} onChange={() => setSelected(id)} className="mt-1 accent-reference" /><Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span><span className="block text-sm font-medium">{title}</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{text}</span></span></label>)}</fieldset>
         <DialogFooter><Button disabled={busy} onClick={() => void generate()}><Sparkles />{busy ? "Creating…" : "Generate guide"}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
@@ -281,10 +281,10 @@ function ExportDialog() {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) actions.closePanel(); }}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader><span className="mb-2 flex size-10 items-center justify-center rounded-xl bg-secondary"><Share2 className="size-4" /></span><DialogTitle className="text-xl font-semibold tracking-tight">Export what you’ve learned</DialogTitle><DialogDescription>Export this {conversationId ? "conversation" : "project"} as Markdown, including the project’s saved notes and verified citations.</DialogDescription></DialogHeader>
-        <div className="rounded-xl border bg-background/50 p-5">
-          <p className="font-medium">{project.name}</p>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg sm:p-6">
+        <DialogHeader><DialogTitle className="pr-7 font-serif text-2xl font-normal tracking-tight">Export what you’ve learned</DialogTitle><DialogDescription>Export this {conversationId ? "conversation" : "project"} as Markdown, including the project’s saved notes and verified citations.</DialogDescription></DialogHeader>
+        <div className="border-y py-5">
+          <p className="font-medium wrap-anywhere">{project.name}</p>
           {!markdown ? <Button variant="outline" size="sm" className="mt-4" disabled={busy || transferring} onClick={() => void build()}>{busy ? "Collecting pages…" : transferring ? "Syncing notes…" : "Collect all pages"}</Button> : <p className="mt-4 text-xs text-muted-foreground">Markdown collected. Copy or download it.</p>}
         </div>
         <DialogFooter>

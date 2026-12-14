@@ -1,0 +1,71 @@
+/* Hallmark · hero: Stage · theme: brand · genre: modern-minimal · signature: a highlighted passage and its page citation · v2.0.0 */
+.study-hero {
+  display: grid;
+  align-items: center;
+  gap: var(--space-2xl);
+  padding-block: var(--space-2xl) var(--space-3xl);
+}
+.study-hero h1 {
+  font-size: clamp(2.7rem, 11.6vw, 5.35rem);
+  letter-spacing: -0.042em;
+  text-wrap: balance;
+  line-height: 1.03;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.study-example {
+  isolation: isolate;
+  width: 100%;
+  max-width: 34rem;
+  margin-inline: auto;
+}
+.study-paper, .study-answer {
+  background: var(--card);
+  box-shadow: var(--paper-shadow);
+  border: 1px solid var(--border);
+}
+.study-paper {
+  position: relative;
+  width: 88%;
+  padding: var(--space-lg) var(--space-lg) var(--space-3xl);
+  transform: rotate(-5deg);
+  border-radius: var(--radius);
+}
+.study-answer {
+  position: relative;
+  width: 84%;
+  margin-left: auto;
+  margin-top: calc(-1 * var(--space-2xl));
+  border-radius: var(--radius-xl);
+  padding: var(--space-lg);
+}
+@media (min-width: 56rem) {
+  .study-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    min-height: min(51rem, 85svh);
+    gap: var(--gap-columns);
+  }
+  .study-hero h1 { font-size: clamp(3.3rem, 5.85vw, 5.1rem); }
+  .study-example { padding-left: var(--space-lg); }
+  .study-paper { width: 85%; }
+}
+.study-hero :is(a, button):focus-visible {
+  outline: 2px solid var(--reference);
+  outline-offset: 3px;
+}
+.study-hero button:active:not(:disabled) { transform: translateY(1px); }
+.study-hero button:disabled { opacity: 0.5; }
+
+@media (max-width: 35rem) {
+  .study-hero { gap: var(--space-xl); padding-block: var(--space-lg) var(--space-2xl); }
+  .study-paper {
+    width: 96%;
+    transform: rotate(-3deg);
+    padding: var(--space-sm) var(--space-md) var(--space-2xl);
+  }
+  .study-answer {
+    width: 96%;
+    margin-top: calc(-1 * var(--space-xl));
+    padding: var(--space-sm) var(--space-md);
+  }
+}

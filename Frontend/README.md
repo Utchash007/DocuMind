@@ -14,7 +14,7 @@ if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
 npm run dev
 ```
 
-If `.env.local` already exists, merge the settings rather than replacing it. Configure Appwrite below, then open [localhost:3000/sign-in](http://localhost:3000/sign-in) to sign in with an email code. The library at [localhost:3000](http://localhost:3000) requires an authenticated account.
+If `.env.local` already exists, merge the settings rather than replacing it. Configure Appwrite below, then open [localhost:3000/sign-in](http://localhost:3000/sign-in) to sign in with an email code. Open [localhost:3000](http://localhost:3000) for the public introduction or your project library if signed in.
 
 ### Configuration
 
@@ -76,7 +76,8 @@ Next.js stores the session secret in a host-only HttpOnly, SameSite cookie (`Sec
 | --- | --- |
 | `/sign-in` | Email-code sign-in, resend/change-email, and session recovery |
 | `/onboarding` | Required name/date-of-birth profile completion |
-| `/` | Account project dashboard; creation, search (`Ctrl/Cmd + K`), sorting, renaming, and deletion |
+| `/welcome` | Public introduction to learning and research with PDFs, sample citations and FAQ |
+| `/` | Public introduction without a session cookie. Authenticated project dashboard with creation, search (`Ctrl/Cmd + K`), sorting, renaming, and deletion |
 | `/projects/[projectId]` | Project sources, processing status, conversations, notes, and export |
 | `/projects/[projectId]/conversations/[conversationId]` | Persisted conversation, retry/cancel, and citations |
 | `/notes` | Saved notes from all live projects owned by the signed-in account |

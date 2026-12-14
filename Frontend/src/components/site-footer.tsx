@@ -1,15 +1,19 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { FeedbackButton } from "@/components/feedback-button";
 
-export function SiteFooter() {
+export function SiteFooter({ children }: { children?: ReactNode }) {
   return (
-    <footer className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-4 px-6 py-7 text-xs text-muted-foreground sm:flex-row lg:px-10">
-      <nav aria-label="Footer" className="flex items-center gap-6">
-        <Link href="/help#privacy" className="rounded-sm hover:text-foreground">Privacy</Link>
-        <Link href="/help#terms" className="rounded-sm hover:text-foreground">Terms</Link>
-        <Link href="/help" className="rounded-sm hover:text-foreground">Help</Link>
-      </nav>
-      <div className="flex items-center gap-3"><span>DocuMind © 2026</span><FeedbackButton /></div>
+    <footer className="border-t">
+      <div className="page-width flex flex-wrap items-center justify-between gap-4 py-6 text-sm text-muted-foreground">
+        <nav aria-label="Footer" className="flex items-center gap-6">
+          <Link href="/help#privacy" className="inline-flex min-h-11 items-center rounded-sm hover:text-foreground">Privacy</Link>
+          <Link href="/help#terms" className="inline-flex min-h-11 items-center rounded-sm hover:text-foreground">Terms</Link>
+          <Link href="/help" className="inline-flex min-h-11 items-center rounded-sm hover:text-foreground">Help</Link>
+        </nav>
+        <div className="flex items-center gap-3"><span>DocuMind © 2026</span><FeedbackButton /></div>
+        {children && <div className="w-full">{children}</div>}
+      </div>
     </footer>
   );
 }

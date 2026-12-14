@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ChevronLeft, ChevronRight, FileText, Highlighter, Minus, Plus, X } from "lucide-react";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask, TextLayer } from "pdfjs-dist";
 import type { Citation } from "@/lib/api-types";
 import { Button } from "@/components/ui/button";
@@ -77,23 +78,28 @@ export default function PdfCitationReader({ projectId, citation, jump, onClose }
     setRequest((previous) => ({ jump, page: target, serial: (previous?.serial ?? 0) + 1, focusQuote }));
   }
   const content = <>
-    <header className="shrink-0 border-b p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="truncate text-sm font-medium" title={citation.fileName}>{citation.fileName}</h2>
-        <Button size="sm" variant="ghost" onClick={onClose} aria-label="Close PDF reader">Close</Button>
+    <header className="shrink-0 border-b bg-card px-3 py-2">
+      <div className="flex items-center gap-2 border-b pb-2">
+        <FileText className="size-4 shrink-0 text-reference" />
+        <h2 className="flex-1 truncate text-sm font-medium" title={citation.fileName}>{citation.fileName}</h2>
+        <Button size="sm" variant="ghost" onClick={onClose} aria-label="Close PDF reader" className="size-11"><X /><span className="sr-only">Close</span></Button>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        <Button size="sm" variant="outline" disabled={!pdf || page <= 1} onClick={() => goTo(Math.min(page - 1, pdf!.numPages))}>Previous page</Button>
-        <span aria-live="polite">Page {page}{pdf ? " of " + pdf.numPages : ""}</span>
-        <Button size="sm" variant="outline" disabled={!pdf || page >= pdf.numPages} onClick={() => goTo(Math.max(page + 1, 1))}>Next page</Button>
-        <Button size="sm" variant="outline" disabled={zoom <= 0.75} onClick={() => setZoom((value) => value - 0.25)} aria-label="Zoom out">−</Button>
-        <span>{Math.round(zoom * 100)}%</span>
-        <Button size="sm" variant="outline" disabled={zoom >= 3} onClick={() => setZoom((value) => value + 0.25)} aria-label="Zoom in">+</Button>
-        <Button size="sm" variant="ghost" disabled={!validCitation} onClick={() => goTo(citation.pageNumber, true)}>Return to citation</Button>
+      <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1 pt-2 text-xs tabular-nums">
+        <div className="flex items-center gap-1">
+          <Button size="icon" variant="ghost" className="size-11" disabled={!pdf || page <= 1} onClick={() => goTo(Math.min(page - 1, pdf!.numPages))}><ChevronLeft /><span className="sr-only">Previous page</span></Button>
+          <span aria-live="polite">Page {page}{pdf ? " of " + pdf.numPages : ""}</span>
+          <Button size="icon" variant="ghost" className="size-11" disabled={!pdf || page >= pdf.numPages} onClick={() => goTo(Math.max(page + 1, 1))}><ChevronRight /><span className="sr-only">Next page</span></Button>
+        </div>
+        <div className="flex items-center gap-1">
+          <Button size="icon" variant="ghost" className="size-11" disabled={zoom <= 0.75} onClick={() => setZoom((value) => value - 0.25)} aria-label="Zoom out"><Minus /></Button>
+          <span>{Math.round(zoom * 100)}%</span>
+          <Button size="icon" variant="ghost" className="size-11" disabled={zoom >= 3} onClick={() => setZoom((value) => value + 0.25)} aria-label="Zoom in"><Plus /></Button>
+        </div>
+        <Button size="sm" variant="ghost" className="h-11 gap-2 text-reference" disabled={!validCitation} onClick={() => goTo(citation.pageNumber, true)}><Highlighter />Return to citation</Button>
       </div>
     </header>
-    <blockquote className="max-h-28 shrink-0 overflow-auto border-b px-3 py-2 text-sm select-text">{citation.text}</blockquote>
-    {!pdf && <div className="min-h-0 flex-1 p-3">
+    <blockquote className="max-h-[min(7rem,20dvh)] shrink-0 overflow-auto border-b border-l-4 border-l-pencil bg-highlight/25 px-4 py-3 font-serif text-base leading-6 wrap-anywhere select-text">{citation.text}</blockquote>
+    {!pdf && <div className="min-h-0 flex-1 p-5 text-sm text-muted-foreground">
       {!result && <p role="status">Loading PDF…</p>}
       {result && "error" in result && <div role="status">
         <p>{result.error}</p>
@@ -224,7 +230,7 @@ function PdfPageStack({ pdf, zoom, jump, target, focusQuote, citation, onPage }:
 
   const final = layout.at(-1);
   return <div ref={scroller} onScroll={reportScroll} onWheel={cancelPendingJump} onPointerDown={cancelPendingJump} onKeyDown={cancelPendingJump}
-    aria-label="PDF pages" tabIndex={0} className="min-h-0 flex-1 overflow-auto overscroll-contain bg-muted/40 p-3 [overflow-anchor:none]">
+    aria-label="PDF pages" tabIndex={0} className="min-h-0 flex-1 overflow-auto overscroll-contain bg-muted p-3 [overflow-anchor:none]">
     <div className="relative mx-auto" style={{ width, height: final ? final.top + final.height : 0 }}>
       {width > 0 && visible.map(({ number, top, height }) => <div key={number} aria-label={"PDF page " + number}
         className="absolute inset-x-0 bg-white shadow-sm" style={{ top, height }}>
@@ -300,8 +306,8 @@ function PdfPage({ pdf, number, quote, width, measurePage, onPaint }: {
     {shown?.error ? <p role="status">Could not render this PDF page.</p> : null}
     {shown && !shown.error && quote && !shown.rectangles.length ? <p className="absolute inset-x-0 top-0 z-20 bg-background/95 p-2 text-sm" role="status">Exact location unavailable on this page.</p> : null}
     <div ref={frame} className="relative mx-auto w-max">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10">
-        {shown?.rectangles.map((rect, index) => <div key={index} className="absolute rounded-sm bg-yellow-300/50 mix-blend-multiply" style={rect} />)}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 mix-blend-multiply">
+        {shown?.rectangles.map((rect, index) => <div key={index} className="absolute rounded-sm bg-highlight/70 dark:bg-pencil/60" style={rect} />)}
       </div>
     </div>
   </>;
