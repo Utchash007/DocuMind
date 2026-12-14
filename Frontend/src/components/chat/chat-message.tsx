@@ -19,13 +19,13 @@ export function ChatMessage({ message, projectId, onOpenCitation }: { message: M
     const failed = message.generationStatus === "failed" || message.generationStatus === "cancelled";
     return (
       <article aria-label="Your question" className="message-item flex justify-end">
-        <div className="max-w-[88%] rounded-2xl rounded-tr-md border border-border/40 bg-secondary/75 px-5 py-3.5 text-sm leading-7 break-words whitespace-pre-wrap sm:max-w-[78%]">
+        <div className="max-w-[92%] rounded-2xl rounded-tr-sm bg-secondary px-5 py-3.5 text-base leading-7 wrap-anywhere whitespace-pre-wrap sm:max-w-[78%]">
           {message.content}
           {message.generationStatus === "pending" || message.generationStatus === "generating" ? (
-            <p className="mt-2 text-[10px] text-muted-foreground">Sending…</p>
+            <p className="mt-2 text-xs text-muted-foreground">Sending…</p>
           ) : null}
           {failed ? (
-            <p className="mt-2 text-[10px] font-medium text-destructive">{message.generationStatus === "cancelled" ? "Cancelled — submit a new question to continue." : "Not answered yet"}</p>
+            <p className="mt-2 text-xs font-medium text-destructive">{message.generationStatus === "cancelled" ? "Cancelled. Submit a new question to continue." : "Not answered yet"}</p>
           ) : null}
         </div>
       </article>
@@ -57,18 +57,17 @@ function AssistantMessage({ message, projectId, onOpenCitation }: { message: Mes
     catch { toast.error("Copy is unavailable. Select the answer text to copy it."); }
   }
   return (
-    <article aria-label="DocuMind response" className="message-item flex gap-3 sm:gap-4">
-      <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg border bg-card"><Sparkles className="size-3.5" strokeWidth={1.6} /></span>
+    <article aria-label="DocuMind response" className="message-item">
       <div className="min-w-0 flex-1">
-        <p className="mb-3 flex items-center gap-2 text-xs font-semibold">DocuMind<span className="text-[10px] font-normal text-muted-foreground">Grounded in your sources</span></p>
+        <p className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold"><Sparkles className="size-4 text-reference" />DocuMind<span className="text-xs font-normal text-muted-foreground">Grounded in your sources</span></p>
         <Markdown text={message.content} />
         {message.citations?.length ? <div className="mt-4"><Citations citations={message.citations} projectId={projectId} onOpenCitation={onOpenCitation} /></div> : null}
-        <div className="mt-3 flex items-center gap-1">
-          <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" onClick={() => void copy()} aria-label="Copy answer" className="text-muted-foreground"><Copy className="size-3.5" /></Button></TooltipTrigger><TooltipContent>Copy answer</TooltipContent></Tooltip>
+        <div className="mt-2 -ml-2 flex items-center gap-1">
+          <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" onClick={() => void copy()} aria-label="Copy answer" className="size-11 text-muted-foreground"><Copy className="size-3.5" /></Button></TooltipTrigger><TooltipContent>Copy answer</TooltipContent></Tooltip>
           <Button
             variant="ghost" size="sm"
             disabled={!notesReady || busy} aria-pressed={Boolean(saved)} onClick={() => void toggleBookmark()}
-            className="gap-1.5 text-[10px] font-normal text-muted-foreground"
+            className="h-11 gap-2 text-xs text-muted-foreground aria-pressed:text-pencil"
           >
             {saved ? <BookmarkCheck className="size-3.5" /> : <Bookmark className="size-3.5" />}{saved ? "Saved to notes" : "Save to notes"}
           </Button>

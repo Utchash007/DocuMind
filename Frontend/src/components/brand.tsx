@@ -12,9 +12,9 @@ export function BrandMark({ className }: { className?: string }) {
 
 export function Brand({ className }: { className?: string }) {
   return (
-    <Link href="/" aria-label="DocuMind project library" className={cn("inline-flex w-fit shrink-0 items-center gap-2.5 rounded-lg", className)}>
+    <Link href="/" prefetch={false} aria-label="DocuMind home" className={cn("inline-flex w-fit shrink-0 items-center gap-2.5 rounded-lg", className)}>
       <BrandMark />
-      <span className="text-xl font-semibold tracking-[-0.055em]">DocuMind<span className="text-muted-foreground">.</span></span>
+      <span className="text-[1.375rem] font-semibold tracking-[-0.045em]">DocuMind<span className="text-muted-foreground">.</span></span>
     </Link>
   );
 }

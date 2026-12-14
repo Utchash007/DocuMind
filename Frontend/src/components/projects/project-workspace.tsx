@@ -52,10 +52,10 @@ export function ProjectWorkspace({ projectId, conversationId }: { projectId: str
   if (!project) {
     return (
       <main id="main-content" className="flex min-h-dvh flex-col items-center justify-center px-6 text-center">
-        <BookOpenText className="mb-5 size-9 text-muted-foreground" />
-        <h1 className="text-2xl font-semibold tracking-tight">Project not found</h1>
+        <BookOpenText className="mb-5 size-9 text-reference" />
+        <h1 className="font-serif text-4xl tracking-tight sm:text-5xl">Project not found</h1>
         <p className="mt-3 max-w-sm text-sm leading-6 text-muted-foreground">{loadError ?? "This project may have been deleted or you may not have access to it."}</p>
-        <Button asChild className="mt-6"><Link href="/"><ArrowLeft />Back to projects</Link></Button>
+        <Button asChild className="mt-6 h-11 px-4"><Link href="/"><ArrowLeft />Back to projects</Link></Button>
       </main>
     );
   }
@@ -89,7 +89,7 @@ function ProjectShell({ readyDocumentCount }: { readyDocumentCount: number }) {
     <Sheet open={state.mobileNavigationOpen} onOpenChange={actions.setMobileNavigationOpen}>
       <div className="flex h-dvh min-h-0 overflow-hidden bg-background">
         {!state.sidebarCollapsed ? <aside aria-label="Project sources, conversations and notes" className={active ? "hidden w-[272px] shrink-0 border-r 2xl:block" : "hidden w-[272px] shrink-0 border-r lg:block xl:w-[288px]"}><ProjectSidebar /></aside> : null}
-        <SheetContent side="left" className="gap-0 p-0 data-[side=left]:w-[min(320px,90vw)]" onCloseAutoFocus={(event) => { if (state.panel) event.preventDefault(); }}>
+        <SheetContent side="left" className="gap-0 p-0 data-[side=left]:w-[min(320px,95vw)]" onCloseAutoFocus={(event) => { if (state.panel) event.preventDefault(); }}>
           <SheetTitle className="sr-only">Project navigation</SheetTitle>
           <SheetDescription className="sr-only">Conversations, sources, saved notes, and project guide.</SheetDescription>
           <ProjectSidebar inDrawer />

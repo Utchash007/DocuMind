@@ -1,8 +1,12 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { BrandMark } from "@/components/brand";
+import { StatusLayout } from "@/components/status-layout";
 import { Button } from "@/components/ui/button";
 
 export default function NotFound() {
-  return <main id="main-content" className="flex min-h-dvh flex-col items-center justify-center px-6 text-center"><BrandMark className="mb-6 size-12" /><h1 className="text-3xl font-semibold tracking-tight">Page not found</h1><p className="mt-3 text-sm text-muted-foreground">This page may have moved, or the link may be incomplete.</p><Button asChild className="mt-7 h-10"><Link href="/"><ArrowLeft />Back to projects</Link></Button></main>;
+  return (
+    <StatusLayout title="Page not found" description="This page may have moved, or the link may be incomplete.">
+      <Button asChild className="h-11 px-5"><Link href="/">Back to projects</Link></Button>
+      <Button variant="outline" asChild className="h-11 px-5"><Link href="/help">Help</Link></Button>
+    </StatusLayout>
+  );
 }

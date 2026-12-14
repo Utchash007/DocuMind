@@ -75,14 +75,14 @@ export function OnboardingForm({ appUser, next }: { appUser: ApplicationUser; ne
 
   return (
     <form onSubmit={submit} className="space-y-4" aria-busy={pending}>
-      <div className="text-center">
+      <div className="text-left">
         <h2 className="font-medium">Complete your profile</h2>
-        <p className="mt-2 text-xs leading-5 text-muted-foreground">
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
           Signed in as <span className="break-all font-medium text-foreground">{appUser.email}</span>. A name and date of birth are required to open your workspace.
         </p>
       </div>
       <div>
-        <label htmlFor="onboarding-name" className="text-xs font-medium">Full name</label>
+        <label htmlFor="onboarding-name" className="text-sm font-medium">Full name</label>
         <Input
           ref={nameRef}
           id="onboarding-name"
@@ -97,12 +97,12 @@ export function OnboardingForm({ appUser, next }: { appUser: ApplicationUser; ne
           aria-invalid={Boolean(fieldError.name)}
           aria-describedby={fieldError.name ? "onboarding-name-error" : undefined}
           placeholder="Ada Lovelace"
-          className="mt-2 h-11"
+          className="mt-2 h-12 bg-card px-4"
         />
         {fieldError.name ? <p id="onboarding-name-error" role="alert" className="mt-1 text-xs text-destructive">{fieldError.name}</p> : null}
       </div>
       <div>
-        <label htmlFor="onboarding-dob" className="text-xs font-medium">Date of birth</label>
+        <label htmlFor="onboarding-dob" className="text-sm font-medium">Date of birth</label>
         <Input
           ref={dobRef}
           id="onboarding-dob"
@@ -116,16 +116,16 @@ export function OnboardingForm({ appUser, next }: { appUser: ApplicationUser; ne
           readOnly={pending}
           aria-invalid={Boolean(fieldError.dateOfBirth)}
           aria-describedby={fieldError.dateOfBirth ? "onboarding-dob-error" : undefined}
-          className="mt-2 h-11"
+          className="mt-2 h-12 bg-card px-4"
         />
         {fieldError.dateOfBirth ? <p id="onboarding-dob-error" role="alert" className="mt-1 text-xs text-destructive">{fieldError.dateOfBirth}</p> : null}
       </div>
       {error ? <p role="alert" className="text-sm leading-5 text-destructive">{error}</p> : null}
-      <Button type="submit" disabled={pending} className="h-11 w-full">{pending ? <Loader2 className="animate-spin" /> : <ArrowRight />}{pending ? "Saving…" : "Continue to your workspace"}</Button>
+      <Button type="submit" disabled={pending} className="h-12 w-full text-base">{pending ? <Loader2 className="animate-spin" /> : <ArrowRight />}{pending ? "Saving…" : "Continue to your workspace"}</Button>
       <div className="flex items-center justify-center">
         <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => { void signOut(); }} className="text-xs">Sign out</Button>
       </div>
-      <p className="text-center text-xs leading-5 text-muted-foreground">Only your name and date of birth are stored. Use a different account? <Link href="/sign-in" className="underline underline-offset-2">Go to sign in</Link>.</p>
+      <p className="text-center text-sm leading-6 text-muted-foreground">Only your name and date of birth are stored. Use a different account? <Link href="/sign-in" className="underline underline-offset-2">Go to sign in</Link>.</p>
     </form>
   );
 }

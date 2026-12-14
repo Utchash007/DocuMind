@@ -10,7 +10,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
-      <TooltipProvider delayDuration={350}>
+      <TooltipProvider delayDuration={850}>
         <AuthProvider><WorkspaceProvider>{children}</WorkspaceProvider></AuthProvider>
         <Toaster position="bottom-right" closeButton />
       </TooltipProvider>

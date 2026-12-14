@@ -6,8 +6,8 @@ import { VercelSpeedInsights } from "@/components/providers/vercel-speed-insight
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "DocuMind — Your research, connected", template: "%s | DocuMind" },
-  description: "A thoughtful home for your research. Bring your sources together, ask better questions, and keep what matters.",
+  title: { default: "DocuMind | PDF study and research", template: "%s | DocuMind" },
+  description: "Study and research with your PDFs. Ask questions, check page citations and save editable notes.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

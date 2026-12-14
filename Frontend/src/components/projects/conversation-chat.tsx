@@ -3,13 +3,13 @@
 import type { OpenCitation } from "@/components/chat/citations";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, FileText, FileUp, Layers3, Loader2, RotateCcw, Sparkles, Square } from "lucide-react";
+import { CheckCircle2, ChevronRight, FileText, FileUp, Layers3, Loader2, MessageCircle, MessageSquarePlus, RotateCcw, Sparkles, Square } from "lucide-react";
 import type { Message } from "@/lib/api-types";
-import { BrandMark } from "@/components/brand";
+import Link from "next/link";
 import { ChatComposer } from "@/components/chat/chat-composer";
 import { ChatMessage } from "@/components/chat/chat-message";
 import { useProject } from "@/components/projects/project-provider";
-import { conversationScope, projectScope, sourceAvailability, sourceAvailabilityCopy, type SourceAvailability } from "@/lib/projects";
+import { conversationScope, editedLabel, projectScope, sourceAvailability, sourceAvailabilityCopy, type SourceAvailability } from "@/lib/projects";
 import { useWorkspace } from "@/components/providers/workspace-provider";
 import { WorkspaceNotices } from "@/components/workspace-notices";
 import { Button } from "@/components/ui/button";
@@ -177,17 +177,16 @@ function EmptyChat({ readyDocumentCount, source, onReloadSources, onAddSources }
     void sendMessage(project.id, conversationId, prompt);
   }
   return (
-    <section aria-label="Start a conversation" className="mx-auto flex w-full max-w-[680px] flex-1 flex-col justify-center py-8 sm:py-12">
-      <div className="text-center">
-        <BrandMark className="mb-6 size-12 rounded-2xl" />
-        <h2 className="text-[27px] leading-tight font-semibold tracking-[-0.045em] sm:text-[34px]">What would you like to know?</h2>
+    <section aria-label="Start a conversation" className="mx-auto flex w-full max-w-[640px] flex-1 flex-col justify-center py-6 sm:py-12">
+      <div>
+        <h2 className="font-serif text-4xl leading-tight tracking-tight text-balance sm:text-5xl">What would you like to know?</h2>
         <SourceNotice source={source} onReload={onReloadSources} />
-        {source === "empty" || source === "failed" ? <Button onClick={onAddSources} className="mt-6 h-10 gap-2 rounded-xl px-4"><FileUp className="size-4" />{source === "empty" ? "Add your first PDF" : "Add another PDF"}</Button> : null}
-        {hasSources ? <p className="mt-4 text-xs text-muted-foreground">A conversation grounded in {readyDocumentCount} {readyDocumentCount === 1 ? "ready source" : "ready sources"}.</p> : null}
+        {source === "empty" || source === "failed" ? <Button onClick={onAddSources} className="mt-6 h-11 gap-2 px-4"><FileUp className="size-4" />{source === "empty" ? "Add your first PDF" : "Add another PDF"}</Button> : null}
+        {hasSources ? <p className="mt-2 text-sm text-ready">A conversation grounded in {readyDocumentCount} {readyDocumentCount === 1 ? "ready source" : "ready sources"}.</p> : null}
       </div>
-      <div className="mt-9 grid gap-3 sm:grid-cols-2 sm:gap-4">
-        <button disabled={!hasSources || !conversationId} onClick={() => void start("Summarize the main ideas and key findings across the sources in this project. Include supporting citations.")} className="group rounded-xl border bg-card/65 p-5 text-left transition-colors hover:bg-card disabled:cursor-default disabled:opacity-55"><span className="mb-5 flex items-center justify-between"><FileText className="size-4 text-muted-foreground" /><ArrowUpRight className="size-3.5 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></span><span className="block text-sm font-medium">Summarize all sources</span><span className="mt-2 block text-xs leading-5 text-muted-foreground">Get a high-level overview of everything you’ve uploaded.</span></button>
-        <button disabled={!hasSources || !conversationId} onClick={() => void start("Identify the key themes and recurring ideas across the sources in this project. Explain connections and include supporting citations.")} className="group rounded-xl border bg-card/65 p-5 text-left transition-colors hover:bg-card disabled:cursor-default disabled:opacity-55"><span className="mb-5 flex items-center justify-between"><Layers3 className="size-4 text-muted-foreground" /><ArrowUpRight className="size-3.5 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></span><span className="block text-sm font-medium">Extract key themes</span><span className="mt-2 block text-xs leading-5 text-muted-foreground">Identify recurring patterns and topics across documents.</span></button>
+      <div className="mt-8 divide-y border-y">
+        <button disabled={!hasSources || !conversationId} onClick={() => void start("Summarize the main ideas and key findings across the sources in this project. Include supporting citations.")} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-2 py-5 text-left transition-colors enabled:hover:bg-card disabled:cursor-default disabled:text-muted-foreground"><FileText className="size-5" /><span><span className="block font-medium">Summarize all sources</span><span className="mt-1 block text-sm leading-5 text-muted-foreground">Get a high-level overview of everything you’ve uploaded.</span></span><ChevronRight className="size-4 text-muted-foreground" /></button>
+        <button disabled={!hasSources || !conversationId} onClick={() => void start("Identify the key themes and recurring ideas across the sources in this project. Explain connections and include supporting citations.")} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-2 py-5 text-left transition-colors enabled:hover:bg-card disabled:cursor-default disabled:text-muted-foreground"><Layers3 className="size-5" /><span><span className="block font-medium">Extract key themes</span><span className="mt-1 block text-sm leading-5 text-muted-foreground">Identify recurring patterns and topics across documents.</span></span><ChevronRight className="size-4 text-muted-foreground" /></button>
       </div>
       {!conversationId ? <p className="mt-4 text-center text-xs text-muted-foreground">Create a conversation from the sidebar to start asking questions.</p> : null}
     </section>
@@ -201,39 +200,63 @@ function ProjectHome({ readyDocumentCount, source, onReloadSources }: { readyDoc
   const conversations = conversationsPage?.items ?? [];
   const documentsPage = useWorkspace((state) => (identity ? state.documentsByScope[projectScope(identity, project.id)] : undefined));
   const documentsCount = documentsPage?.items.length ?? 0;
+  const canAsk = readyDocumentCount > 0;
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-8 sm:px-8">
-      <div className="mx-auto w-full max-w-[860px]">
+    <div className="min-h-0 flex-1 overflow-y-auto px-5 py-10 sm:px-10 sm:py-16">
+      <div className="mx-auto w-full max-w-[840px]">
         <WorkspaceNotices />
-        <section aria-label="Project overview" className="mt-2 text-center">
-          <h2 className="text-2xl font-semibold tracking-tight">{project.name}</h2>
-          {source === "ready" ? <p className="mt-2 text-sm text-muted-foreground">{readyDocumentCount} of {documentsCount}{documentsPage?.nextCursor ? "+" : ""} sources ready</p> : null}
+        <section aria-label="Project overview">
+          <h2 className="font-serif text-4xl tracking-tight wrap-anywhere sm:text-5xl">{project.name}</h2>
+          {project.description ? <p className="mt-4 max-w-[65ch] leading-7 wrap-anywhere whitespace-pre-line text-muted-foreground">{project.description}</p> : null}
+          {source === "ready" ? (
+            <p className="mt-4 flex items-center gap-2 text-sm text-ready">
+              <CheckCircle2 className="size-4" />
+              {readyDocumentCount} of {documentsCount}{documentsPage?.nextCursor ? "+" : ""} {documentsCount === 1 && !documentsPage?.nextCursor ? "source" : "sources"} ready
+            </p>
+          ) : null}
           {source !== "ready" || documentsPage?.status === "error" ? <SourceNotice source={documentsPage?.status === "error" ? "error" : source} onReload={onReloadSources} /> : null}
-          <p className="mt-1 text-sm text-muted-foreground">{conversations.length}{conversationsPage?.nextCursor ? "+" : ""} {conversations.length === 1 ? "conversation" : "conversations"}</p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <Button onClick={() => actions.openPanel({ kind: "conversation-create" })}><FileUp className="size-4" />New conversation</Button>
-            <Button variant="outline" onClick={() => actions.openPanel({ kind: "upload" })}><PlusIcon />Add PDF</Button>
+          <div className="mt-6 flex flex-wrap gap-2">
+            <Button variant={canAsk ? "default" : "outline"} className="h-11 gap-2 px-4" onClick={() => actions.openPanel({ kind: "conversation-create" })}>
+              <MessageSquarePlus />New conversation
+            </Button>
+            <Button variant={canAsk ? "outline" : "default"} className="h-11 gap-2 px-4" onClick={() => actions.openPanel({ kind: "upload" })}>
+              <FileUp />Add PDF
+            </Button>
           </div>
         </section>
-        {conversations.length ? (
-          <ul className="mt-8 grid gap-3 sm:grid-cols-2">
-            {conversations.map((conversation) => (
-              <li key={conversation.id}>
-                <a href={`/projects/${encodeURIComponent(project.id)}/conversations/${encodeURIComponent(conversation.id)}`} className="block rounded-xl border bg-card/65 p-5 transition-colors hover:bg-card">
-                  <span className="block text-sm font-medium">{conversation.title ?? "Untitled conversation"}</span>
-                  <span className="mt-2 block text-xs text-muted-foreground">Open conversation</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-8 text-center text-sm text-muted-foreground">Create a conversation to start asking questions about your ready sources.</p>
-        )}
+        <section className="mt-12 sm:mt-16" aria-label="Project conversations">
+          <h3 className="flex items-baseline gap-3 border-b pb-4 font-serif text-2xl tracking-tight">
+            Conversations
+            {conversations.length || conversationsPage?.status === "ready" ? (
+              <span className="font-sans text-sm tracking-normal text-muted-foreground tabular-nums">{conversations.length}{conversationsPage?.nextCursor ? "+" : ""}</span>
+            ) : null}
+          </h3>
+          {conversations.length ? (
+            <ul className="divide-y border-b">
+              {conversations.map((conversation) => (
+                <li key={conversation.id}>
+                  <Link href={`/projects/${encodeURIComponent(project.id)}/conversations/${encodeURIComponent(conversation.id)}`} className="flex items-center gap-4 px-2 py-5 transition-colors hover:bg-card">
+                    <MessageCircle className="size-5 shrink-0 text-reference" />
+                    <span className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-5">
+                      <span className="line-clamp-2 font-medium wrap-anywhere">{conversation.title ?? "Untitled conversation"}</span>
+                      <time dateTime={conversation.updatedAt} className="shrink-0 text-xs text-muted-foreground">{editedLabel(conversation.updatedAt)}</time>
+                    </span>
+                    <span className="sr-only">Open conversation</span>
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : conversationsPage?.status === "ready" ? (
+            <p className="py-6 text-sm leading-6 text-muted-foreground">Create a conversation to start asking questions about your ready sources.</p>
+          ) : null}
+          {conversationsPage?.status === "error" ? (
+            <p className="py-6 text-sm text-destructive" role="alert">{conversationsPage.error} Open project navigation to retry.</p>
+          ) : !conversations.length && conversationsPage?.status !== "ready" ? (
+            <p role="status" className="py-6 text-sm text-muted-foreground">Loading conversations…</p>
+          ) : null}
+        </section>
       </div>
     </div>
   );
-}
-
-function PlusIcon() {
-  return <span aria-hidden="true">+</span>;
 }

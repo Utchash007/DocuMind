@@ -55,31 +55,31 @@ export function ChatComposer({ projectId, conversationId, readyDocumentCount, so
 
   return (
     <div className="shrink-0 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] sm:px-8 sm:pb-5">
-      <form onSubmit={submit} aria-label="Ask about project sources" className="mx-auto max-w-[760px] rounded-2xl border bg-card shadow-sm transition-shadow focus-within:border-ring focus-within:ring-2 focus-within:ring-ring focus-within:transition-none">
+      <form onSubmit={submit} aria-label="Ask about project sources" className="mx-auto max-w-[760px] rounded-2xl border border-input/55 bg-card shadow-xs focus-within:border-reference focus-within:ring-2 focus-within:ring-reference/30">
         <label htmlFor={inputId} className="sr-only">Ask a question</label>
         <Textarea
           id={inputId} value={input} onChange={(event) => change(event.target.value)}
           onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }}
           disabled={!hasSources} aria-describedby={sourceStatusId} maxLength={8000} rows={1}
           placeholder={hasSources ? "Ask a question about your sources..." : undefined}
-          className="max-h-40 min-h-14 resize-none rounded-2xl border-0 bg-transparent! px-4 pt-4 pb-2 text-sm shadow-none focus-visible:ring-0 disabled:opacity-70 sm:px-5"
+          className="max-h-[min(10rem,26dvh)] min-h-14 resize-none rounded-2xl border-0 bg-transparent! px-4 pt-4 pb-2 text-base shadow-none focus-visible:ring-0 md:text-base disabled:opacity-70 sm:px-5"
         />
-        <div className="flex items-center justify-between gap-3 px-3 pt-1 pb-3 sm:px-4">
+        <div className="flex items-center justify-between gap-3 px-2 pt-1 pb-2 sm:pr-3">
           <div className="flex items-center gap-2">
-            <Tooltip><TooltipTrigger asChild><Button type="button" variant="ghost" size="icon-sm" aria-label="Add sources to project" onClick={onAddSources} className="text-muted-foreground"><Plus /></Button></TooltipTrigger><TooltipContent>Add PDF sources</TooltipContent></Tooltip>
+            <Tooltip><TooltipTrigger asChild><Button type="button" variant="ghost" size="icon-sm" aria-label="Add sources to project" onClick={onAddSources} className="size-11 rounded-xl text-reference"><Plus /></Button></TooltipTrigger><TooltipContent>Add PDF sources</TooltipContent></Tooltip>
             <span id={sourceStatusId} className="text-xs text-muted-foreground">{hasSources ? readyDocumentCount + (readyDocumentCount === 1 ? " ready source" : " ready sources") : sourceAvailabilityCopy[source]}</span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="hidden text-xs text-muted-foreground sm:inline">Shift + Enter for a new line</span>
+            <span className="hidden text-xs text-muted-foreground lg:inline">Shift + Enter for a new line</span>
             {pending ? (
-              <Button type="button" variant="secondary" size="icon" aria-label="Stop response" onClick={() => stopMessage(projectId, conversationId)} className="size-9 rounded-xl"><Square className="size-3.5 fill-current" /></Button>
+              <Button type="button" variant="secondary" size="icon" aria-label="Stop response" onClick={() => stopMessage(projectId, conversationId)} className="size-11 rounded-xl"><Square className="size-3.5 fill-current" /></Button>
             ) : (
-              <Button type="submit" size="icon" disabled={!input.trim() || !hasSources} aria-label="Send question" className="size-9 rounded-xl"><ArrowUp className="size-4" /></Button>
+              <Button type="submit" size="icon" disabled={!input.trim() || !hasSources} aria-label="Send question" className="size-11 rounded-xl"><ArrowUp className="size-4" /></Button>
             )}
           </div>
         </div>
       </form>
-      <p className="mt-3 text-center text-[10px] text-muted-foreground">DocuMind can make mistakes. Verify important info.</p>
+      <p className="mt-2 text-center text-xs text-muted-foreground">DocuMind can make mistakes. Verify important info.</p>
     </div>
   );
 }
