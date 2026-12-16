@@ -8,14 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
-const bindings = ["bg-reference", "bg-ready", "bg-pencil", "bg-primary"];
-
 export function ProjectCard({ project, onRename, onDelete }: { project: Project; onRename: () => void; onDelete: () => void }) {
-  // Keep a project's binding consistent across sorting, filtering and renaming.
-  const binding = bindings[parseInt(project.id[0], 16) % bindings.length];
   return (
-    <Card className="relative min-h-52 gap-0 rounded-l-md rounded-r-xl py-0 pr-5 pl-6 ring-border transition-colors hover:bg-secondary/70 has-focus-visible:ring-2 has-focus-visible:ring-reference">
-      <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${binding}`} />
+    <Card className="relative min-h-52 gap-0 rounded-l-md rounded-r-xl py-0 pr-5 pl-6 shadow-(--project-card-shadow) ring-border transition-colors hover:bg-secondary/70 has-focus-visible:ring-2 has-focus-visible:ring-reference">
       <h2 className="mt-6 font-serif text-2xl leading-tight font-normal tracking-tight">
         <Link href={projectHref(project.id)} aria-label={`Open project ${project.name}`} className="outline-none after:absolute after:inset-0">
           <span className="line-clamp-2 wrap-anywhere">{project.name}</span>
