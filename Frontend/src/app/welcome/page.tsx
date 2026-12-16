@@ -107,7 +107,7 @@ export default function WelcomePage() {
           </div>
         </section>
       </main>
-      <SiteFooter>
+      <SiteFooter showFeedback={false}>
         <p className="mb-1 text-xs leading-5">Glacier example adapted from the{" "}
           <a className="underline underline-offset-2" href="https://www.usgs.gov/water-science-school/science/glaciers-things-know">USGS Water Science School</a>.
         </p>
