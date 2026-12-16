@@ -16,6 +16,7 @@ export interface TurnError {
   message: string;
   query?: string;
   messageId?: string | null;
+  clientRequestId?: string;
   code: string | null;
 }
 
@@ -180,11 +181,22 @@ export class ConversationsActions {
     try {
       const page = await listMessages(projectId, conversationId, { limit: 50, signal: controller.signal });
       if (!this.#current(identity.generation) || controller.signal.aborted) return;
-      // Preserve an in-flight optimistic turn that landed after load started.
+      // A list request can overlap a send/retry/stop. Keep a local result
+      // that settled while the request was running, but trust a completed server turn.
       const current = this.#get().messagesByScope[key];
-      const persistedKeys = new Set(page.items.filter((item) => item.role === "user").map((item) => item.clientRequestId));
-      const optimistic = (current?.items ?? []).filter((item) => item.id.startsWith("optimistic:") && !persistedKeys.has(item.clientRequestId));
-      const items = optimistic.length ? [...page.items, ...optimistic] : page.items;
+      const items = [...page.items];
+      for (const local of current?.items ?? []) {
+        const index = items.findIndex((item) => item.id === local.id || (local.role === "user" && item.role === "user" && local.clientRequestId != null && item.clientRequestId === local.clientRequestId));
+        if (local.id.startsWith("optimistic:")) {
+          if (index < 0) items.push(local);
+          continue;
+        }
+        const settled = local.role === "assistant" || local.generationStatus === "completed" || local.generationStatus === "failed" || local.generationStatus === "cancelled";
+        if (!settled || previous?.items.includes(local)) continue;
+        if (index < 0) items.push(local);
+        else if (items[index].generationStatus !== "completed") items[index] = local;
+      }
+      items.sort((a, b) => a.position - b.position);
       this.#set((state) => ({
         messagesByScope: messagesReducer(state.messagesByScope, { type: "set-page", scope: key, page: { items, nextCursor: page.nextCursor, status: "ready", error: null } }),
       }));
@@ -226,13 +238,12 @@ export class ConversationsActions {
     const identity = this.#identityNow();
     const key = this.#key(projectId, conversationId);
     if (!identity || !key || this.#get().pendingByScope[key]) return false;
-    const error = this.#get().errorsByScope[key];
     const page = this.#get().messagesByScope[key];
     const failed = [...(page?.items ?? [])].reverse().find((item) => item.role === "user");
-    if (error?.code === "cancelled" || failed?.generationStatus === "cancelled") return false;
+    if (failed?.generationStatus === "cancelled") return this.internal_sendTurn(projectId, conversationId, failed.content, crypto.randomUUID(), null);
     if (failed && !failed.id.startsWith("optimistic:") && failed.generationStatus !== "failed" &&
       !((failed.generationStatus === "pending" || failed.generationStatus === "generating") && failed.generationExpiresAt && Date.parse(failed.generationExpiresAt) <= Date.now())) return false;
-    const query = failed?.content ?? error?.query;
+    const query = failed?.content;
     if (!query) return false;
     if (failed && !failed.id.startsWith("optimistic:") && failed.id) {
       return this.internal_retryTurn(projectId, conversationId, failed.id, query);
@@ -240,19 +251,17 @@ export class ConversationsActions {
     if (failed?.clientRequestId) {
       return this.internal_sendTurn(projectId, conversationId, query, failed.clientRequestId, null, true);
     }
-    return this.internal_sendTurn(projectId, conversationId, query, crypto.randomUUID(), null, true);
+    return false;
   };
 
   stopMessage = (projectId: string, conversationId: string) => {
-    const key = this.#key(projectId, conversationId);
-    if (!key) return;
-    this.#turnControllers.get(key)?.abort();
+    void this.cancelTurn(projectId, conversationId);
   };
 
   cancelTurn = async (projectId: string, conversationId: string): Promise<void> => {
     const identity = this.#identityNow();
     const key = this.#key(projectId, conversationId);
-    if (!identity || !key) return;
+    if (!identity || !key || this.#requests.has(`${key}#cancel`)) return;
     const page = this.#get().messagesByScope[key];
     let active = [...(page?.items ?? [])].reverse().find((item) => item.role === "user");
     if (!active || (!this.#turnControllers.has(key) && active.generationStatus !== "pending" && active.generationStatus !== "generating")) return;
@@ -271,18 +280,19 @@ export class ConversationsActions {
         if (!current()) return;
         active = persisted.items.find((item) => item.clientRequestId === active?.clientRequestId && item.role === "user") ?? active;
       }
-      if (active.id.startsWith("optimistic:")) throw new Error("Question has not reached the server yet. Retry to recover its status.");
+      if (active.id.startsWith("optimistic:")) throw new Error("Could not confirm the stop. Retry to recover the question without creating a duplicate.");
       const response = await cancelMessage(projectId, conversationId, active.id, controller.signal);
       if (!current()) return;
       this.#set((state) => ({
         messagesByScope: messagesReducer(state.messagesByScope, { type: "replace-optimistic", scope: key, clientRequestId: active!.clientRequestId ?? "", messages: [response.userMessage] }),
-        errorsByScope: { ...state.errorsByScope, [key]: { message: response.cancelled ? "Response cancelled. Submit a new question to continue." : "The turn already finished. Reload the conversation to see its status.", query: response.userMessage.content, messageId: response.userMessage.id, code: response.cancelled ? "cancelled" : "turn_finished" } },
+        errorsByScope: { ...state.errorsByScope, [key]: { message: response.cancelled ? "Response stopped. You can try the same question again." : "The turn already finished. Reload the conversation to see its status.", query: response.userMessage.content, messageId: response.userMessage.id, code: response.cancelled ? "cancelled" : "turn_finished" } },
       }));
       if (!response.cancelled) void this.loadMessages(projectId, conversationId);
     } catch (error) {
       if (!current()) return;
       const stopped = active;
-      this.#set((state) => ({ errorsByScope: { ...state.errorsByScope, [key]: { message: v2ErrorMessage(error), query: stopped.content, messageId: stopped.id, code: null } } }));
+      this.#set((state) => ({ errorsByScope: { ...state.errorsByScope, [key]: { message: v2ErrorMessage(error), query: stopped.content, messageId: stopped.id, clientRequestId: stopped.clientRequestId ?? undefined, code: null } } }));
+      if (isV2ApiError(error) && error.code === "invalid_state") void this.loadMessages(projectId, conversationId);
     } finally {
       if (this.#requests.get(`${key}#cancel`) === controller && current()) {
         this.#set((state) => ({ pendingByScope: { ...state.pendingByScope, [key]: false } }));
@@ -343,14 +353,18 @@ export class ConversationsActions {
         ? "Response stopped. You can retry this question whenever you’re ready."
         : v2ErrorMessage(error);
       const code = isV2ApiError(error) ? error.code : null;
-      const serverMessageId = isV2ApiError(error) ? error.messageId : null;
-      // If the server persisted the user message but generation failed, reconcile ids.
-      if (isV2ApiError(error) && error.status >= 400 && error.status < 500 && code !== "active_turn_in_progress") {
-        void this.loadMessages(projectId, conversationId).catch(() => undefined);
-      }
-      this.#set((state) => ({
-        errorsByScope: { ...state.errorsByScope, [key]: { message, query: text, messageId: serverMessageId ?? optimisticId, code } },
-      }));
+      // A conflict can identify a different turn. Only a generation failure
+      // with a message ID proves which turn is safe to retry in place.
+      const serverMessageId = isV2ApiError(error) && (code === "service_unavailable" || code === "internal_error" || code === "no_ready_sources") ? error.messageId : null;
+      this.#set((state) => {
+        const row = state.messagesByScope[key]?.items.find((item) => item.role === "user" && item.clientRequestId === clientRequestId);
+        if (row?.generationStatus === "completed" || row?.generationStatus === "cancelled") return state;
+        const messagesByScope = row && serverMessageId ? messagesReducer(state.messagesByScope, {
+          type: "replace-optimistic", scope: key, clientRequestId, messages: [{ ...row, id: serverMessageId, generationStatus: "failed", generationExpiresAt: null }],
+        }) : state.messagesByScope;
+        return { messagesByScope, errorsByScope: { ...state.errorsByScope, [key]: { message, query: text, messageId: serverMessageId ?? optimisticId, clientRequestId, code } } };
+      });
+      if (code === "active_turn_in_progress" || code === "invalid_state") void this.loadMessages(projectId, conversationId);
       return false;
     } finally {
       if (this.#turnControllers.get(key) === controller) {
@@ -377,11 +391,7 @@ export class ConversationsActions {
       const turn = await retryMessage(projectId, conversationId, messageId, {}, controller.signal);
       if (!this.#current(generation) || this.#turnControllers.get(key) !== controller) return true;
       this.#set((state) => ({
-        messagesByScope: messagesReducer(state.messagesByScope, { type: "append", scope: key, messages: [turn.assistantMessage] }),
-      }));
-      // Ensure the user turn shows completed + assistant order after reload-friendly state.
-      this.#set((state) => ({
-        messagesByScope: messagesReducer(state.messagesByScope, { type: "update", scope: key, message: turn.userMessage }),
+        messagesByScope: messagesReducer(state.messagesByScope, { type: "append", scope: key, messages: [turn.userMessage, turn.assistantMessage] }),
       }));
       void query;
       return true;

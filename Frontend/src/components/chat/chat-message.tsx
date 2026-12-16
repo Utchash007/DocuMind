@@ -14,18 +14,18 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 
 const Markdown = dynamic(() => import("@/components/chat/markdown"), { loading: () => <Skeleton className="h-20 w-full" /> });
 
-export function ChatMessage({ message, projectId, onOpenCitation }: { message: Message; projectId: string; onOpenCitation?: OpenCitation }) {
+export function ChatMessage({ message, projectId, onOpenCitation, isSending = false, interrupted = false }: { message: Message; projectId: string; onOpenCitation?: OpenCitation; isSending?: boolean; interrupted?: boolean }) {
   if (message.role === "user") {
     const failed = message.generationStatus === "failed" || message.generationStatus === "cancelled";
     return (
       <article aria-label="Your question" className="message-item flex justify-end">
         <div className="max-w-[92%] rounded-2xl rounded-tr-sm bg-secondary px-5 py-3.5 text-base leading-7 wrap-anywhere whitespace-pre-wrap sm:max-w-[78%]">
           {message.content}
-          {message.generationStatus === "pending" || message.generationStatus === "generating" ? (
+          {isSending ? (
             <p className="mt-2 text-xs text-muted-foreground">Sending…</p>
           ) : null}
-          {failed ? (
-            <p className="mt-2 text-xs font-medium text-destructive">{message.generationStatus === "cancelled" ? "Cancelled. Submit a new question to continue." : "Not answered yet"}</p>
+          {!isSending && (failed || interrupted) ? (
+            <p className="mt-2 text-xs font-medium text-destructive">{message.generationStatus === "cancelled" ? "Stopped" : "Not answered yet"}</p>
           ) : null}
         </div>
       </article>

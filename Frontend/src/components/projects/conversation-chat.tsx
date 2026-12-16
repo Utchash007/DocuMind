@@ -48,10 +48,10 @@ export function ConversationChat({ readyDocumentCount, onOpenCitation }: { ready
     let timer = setTimeout(checkExpiry, 0);
     return () => clearTimeout(timer);
   }, [deadline]);
-  const retryable = latestTurn?.generationStatus !== "cancelled" && error?.code !== "cancelled" && error?.code !== "turn_finished" && (
-    latestTurn?.generationStatus === "failed" || latestTurn?.id.startsWith("optimistic:") ||
-    !!(deadline && deadline === expiredDeadline)
-  );
+  const stopped = latestTurn?.generationStatus === "cancelled";
+  const turnError = error && latestTurn?.generationStatus !== "completed" && (error.messageId === latestTurn?.id || (error.clientRequestId && error.clientRequestId === latestTurn?.clientRequestId)) ? error : undefined;
+  const expired = Boolean(deadline && deadline === expiredDeadline);
+  const retryable = stopped || latestTurn?.generationStatus === "failed" || Boolean(latestTurn?.id.startsWith("optimistic:")) || expired;
   const retryMessage = useWorkspace((state) => state.retryMessage);
   const cancelTurn = useWorkspace((state) => state.cancelTurn);
   const loadMessages = useWorkspace((state) => state.loadMessages);
@@ -132,7 +132,7 @@ export function ConversationChat({ readyDocumentCount, onOpenCitation }: { ready
               </div>
             ) : null}
             <div role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions" className="mx-auto flex w-full max-w-[760px] flex-col gap-8 pt-3 pb-4">
-              {messages.map((message) => <ChatMessage key={message.id} message={message} projectId={project.id} onOpenCitation={onOpenCitation} />)}
+              {messages.map((message) => <ChatMessage key={message.id} message={message} projectId={project.id} onOpenCitation={onOpenCitation} isSending={message === latestTurn && pending && (message.generationStatus === "pending" || message.generationStatus === "generating")} interrupted={message === latestTurn && Boolean(turnError || expired)} />)}
             </div>
           </>
         )}
@@ -143,12 +143,12 @@ export function ConversationChat({ readyDocumentCount, onOpenCitation }: { ready
             <Button variant="outline" size="sm" className="ml-auto" onClick={() => void cancelTurn(project.id, activeId)}><Square className="size-3" />Cancel</Button>
           </div>
         ) : null}
-        {(error || retryable) && !pending ? (
+        {(turnError || retryable) && !pending ? (
           <div role="alert" className="mx-auto mt-5 w-full max-w-[760px] rounded-xl border border-destructive/20 bg-card p-4">
-            <p className="text-sm font-medium">We couldn’t finish that answer.</p>
-            <p className="mt-1.5 text-xs leading-6 text-muted-foreground">{error?.message ?? "The latest question was interrupted. You can retry it without creating another turn."}</p>
+            <p className="text-sm font-medium">{stopped ? "Response stopped." : "We couldn't finish that answer."}</p>
+            <p className="mt-1.5 text-xs leading-6 text-muted-foreground">{stopped ? "Try the same question again as a new turn." : turnError?.message ?? "You can retry the latest question without creating a duplicate."}</p>
             <div className="mt-3 flex gap-2">
-              {retryable ? <Button variant="outline" size="sm" disabled={!readyDocumentCount} onClick={() => void retryMessage(project.id, activeId)}><RotateCcw className="size-3.5" />Retry question</Button> : null}
+              {retryable ? <Button variant="outline" size="sm" disabled={!readyDocumentCount} onClick={() => void retryMessage(project.id, activeId)}><RotateCcw className="size-3.5" />Retry question</Button> : <Button variant="outline" size="sm" onClick={() => void loadMessages(project.id, activeId)}><RotateCcw className="size-3.5" />Check status</Button>}
             </div>
           </div>
         ) : null}
