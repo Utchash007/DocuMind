@@ -1,7 +1,7 @@
 "use client";
 
 import { useDeferredValue, useEffect, useRef, useState } from "react";
-import { BookOpenText, Cloud, Plus, Search, X } from "lucide-react";
+import { BookOpenText, Plus, Search, X } from "lucide-react";
 import { LibraryHeader } from "@/components/library-header";
 import { ProjectCard } from "@/components/projects/project-card";
 import { CreateProjectDialog, DeleteProjectDialog, RenameProjectDialog } from "@/components/projects/project-dialogs";
@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { projectScope } from "@/lib/projects";
 import type { Project } from "@/lib/api-types";
 
@@ -85,10 +84,6 @@ export function ProjectLibrary() {
             <span role="status" className="tabular-nums">
               {loading ? "Loading projects…" : status === "ready" ? `${projects.length}${nextCursor ? "+" : ""} ${projects.length === 1 && !nextCursor ? "project" : "projects"}` : null}
             </span>
-            <Tooltip>
-              <TooltipTrigger asChild><span tabIndex={0} className="flex items-center gap-1.5 rounded-sm"><Cloud className="size-4" /><span className="max-[440px]:sr-only">Your account</span></span></TooltipTrigger>
-              <TooltipContent>Projects, conversations, and saved notes are available across devices. Drafts stay in this browser.</TooltipContent>
-            </Tooltip>
             <Select value={sort} onValueChange={setSort}>
               <SelectTrigger aria-label="Sort projects" size="sm" className="ml-auto border-border bg-card px-3 text-foreground data-[size=sm]:h-11 md:ml-0"><SelectValue /></SelectTrigger>
               <SelectContent>

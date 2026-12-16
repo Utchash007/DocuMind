@@ -6,6 +6,7 @@
   --ready: oklch(0.45 0.09 168);
   --paper-shadow: 0 24px 60px -24px oklch(0.25 0.055 260 / 0.3), 0 3px 9px oklch(0.25 0.055 260 / 0.06);
   --project-card-shadow: -3px 2px 12px -4px oklch(0.2 0.025 260 / 0.18);
+  --project-card-shadow-hover: -3px 2px 12px -4px oklch(0.2 0.025 260 / 0.30);
   --space-xs: 8px;
   --space-sm: 12px;
   --space-md: 16px;
@@ -79,6 +80,7 @@
   --ready: oklch(0.79 0.1 165);
   --paper-shadow: 0 24px 60px -20px oklch(0.1 0.02 260 / 0.62);
   --project-card-shadow: -3px 2px 12px -4px oklch(1 0 0 / 0.12);
+  --project-card-shadow-hover: -3px 2px 12px -4px oklch(1 0 0 / 0.22);
   --background: oklch(0.2292 0.0304 259.0329);
   --foreground: oklch(0.9392 0.0101 238.5151);
   --card: oklch(0.2610 0.0307 254.7604);
