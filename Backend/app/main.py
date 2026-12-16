@@ -56,6 +56,6 @@ def health_check() -> dict[str, object]:
         "status": "healthy",
         "config": {
             "groq_api_key_loaded": bool(os.getenv("GROQ_API_KEY")),
-            "chroma_host_loaded": bool(os.getenv("CHROMA_HOST")),
+            "qdrant_url_loaded": bool(os.getenv("QDRANT_URL")),
         },
     }

@@ -6,7 +6,7 @@ Design rules (see ``docs/v2-contracts.md`` and ``plan.md`` section 4.3):
   FastAPI handlers and the PDF worker are blocking, so no async session
   variant is provided.
 * **Never hold a database transaction open across a provider call**
-  (Appwrite Storage/Auth, Chroma, Groq, Hugging Face).  Claim/persist in a
+  (Appwrite Storage/Auth, Qdrant, Groq, Hugging Face).  Claim/persist in a
   short transaction, commit, call the provider, then persist the result
   in a second short transaction guarded by the generation/lease fencing
   token.

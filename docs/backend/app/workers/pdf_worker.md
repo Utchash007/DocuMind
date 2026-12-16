@@ -345,7 +345,7 @@ Reads embedding configuration, requires a nonblank Jina key when Jina is selecte
  210 | def build_default_dependencies(
  211 |     config: WorkerConfig,
  212 | ) -> tuple[JobQueueStore, StoragePort, EmbedderPort, IndexPort]:
- 213 |     """Production wiring: PG queue, private storage, embeddings, Chroma."""
+ 213 |     """Production wiring: PG queue, private storage, embeddings, Qdrant."""
  214 |     embedding_config = EmbeddingConfig.from_env()
  215 |     if embedding_config.provider == PROVIDER_JINA and not (
  216 |         os.environ.get("JINA_API_KEY") or ""
@@ -354,7 +354,7 @@ Reads embedding configuration, requires a nonblank Jina key when Jina is selecte
  219 |             "JINA_API_KEY is required when DOCUMIND_EMBEDDING_PROVIDER=jina"
  220 |         )
  221 |     from app.db.session import make_worker_session_factory
- 222 | 
+ 222 |
  223 |     store = JobQueueStore(make_worker_session_factory())
  224 |     storage = build_storage_adapter()
  225 |     if embedding_config.allow_mock:
@@ -435,7 +435,7 @@ Builds a reconciler when omitted, runs it, then claims up to configured concurre
  243 |     processor: DocumentProcessor | None = None,
  244 | ) -> tuple[ReconcileReport, list[ProcessOutcome]]:
  245 |     """One loop iteration: reconcile, claim one batch, process it.
- 246 | 
+ 246 |
  247 |     Returned for tests, manual runs, and the ``--once`` flag.  Each
  248 |     reconciliation pass and each job is isolated: failures are logged
  249 |     and retried on a later iteration, never fatal to the loop.
@@ -733,13 +733,13 @@ Parses optional `--worker-id`, `--poll-interval`, `--concurrency`, `--lease-seco
  362 |     parser.add_argument("--once", action="store_true", help="one reconcile + one claim batch, then exit")
  363 |     args = parser.parse_args(argv)
  364 |     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
- 365 | 
+ 365 |
  366 |     # Local-dev parity with app/main.py: load the repository-root .env
  367 |     # without overriding variables already set in the process environment.
  368 |     from app.config import load_application_env
- 369 | 
+ 369 |
  370 |     load_application_env()
- 371 | 
+ 371 |
  372 |     config = WorkerConfig.from_env(
  373 |         worker_id=args.worker_id,
  374 |         poll_interval_seconds=args.poll_interval,
@@ -747,7 +747,7 @@ Parses optional `--worker-id`, `--poll-interval`, `--concurrency`, `--lease-seco
  376 |         lease_seconds=args.lease_seconds,
  377 |     )
  378 |     store, storage, embedder, index_service = build_default_dependencies(config)
- 379 | 
+ 379 |
  380 |     if args.once:
  381 |         report, outcomes = run_worker_once(
  382 |             config, queue=store, storage=storage, embedder=embedder, index_service=index_service
@@ -756,13 +756,13 @@ Parses optional `--worker-id`, `--poll-interval`, `--concurrency`, `--lease-seco
  385 |             print(f"job {outcome.job_id} -> {outcome.status} ({outcome.detail})")
  386 |         print(f"reconciled: {len(report.actions)} action(s)")
  387 |         return 0
- 388 | 
+ 388 |
  389 |     stop = threading.Event()
- 390 | 
+ 390 |
  391 |     def _request_stop(signum: int, _frame: Any) -> None:
  392 |         log.info("received signal %s; stopping after in-flight jobs", signum)
  393 |         stop.set()
- 394 | 
+ 394 |
  395 |     try:
  396 |         signal.signal(signal.SIGTERM, _request_stop)
  397 |         signal.signal(signal.SIGINT, _request_stop)

@@ -50,8 +50,8 @@ No parameters.
 ### `health_check() -> dict[str, object]`
 
 - **Arguments:** None; registered as public `GET /health`.
-- **Returns:** `status: "healthy"` and a `config` object containing `groq_api_key_loaded` and `chroma_host_loaded` booleans.
-- **Work:** Reads `GROQ_API_KEY` and `CHROMA_HOST` from the process environment and converts their presence/nonempty value to `bool`. These are configuration-presence indicators; the function does not contact Groq, Chroma, PostgreSQL, or Appwrite.
+- **Returns:** `status: "healthy"` and a `config` object containing `groq_api_key_loaded` and `qdrant_url_loaded` booleans.
+- **Work:** Reads `GROQ_API_KEY` and `QDRANT_URL` from the process environment and converts their presence/nonempty value to `bool`. These are configuration-presence indicators; the function does not contact Groq, Qdrant, PostgreSQL, or Appwrite.
 
 <!-- BEGIN LINE WALKTHROUGH -->
 <a id="walk-health-check"></a>
@@ -75,7 +75,7 @@ No parameters.
   56 |         "status": "healthy",
   57 |         "config": {
   58 |             "groq_api_key_loaded": bool(os.getenv("GROQ_API_KEY")),
-  59 |             "chroma_host_loaded": bool(os.getenv("CHROMA_HOST")),
+  59 |             "qdrant_url_loaded": bool(os.getenv("QDRANT_URL")),
   60 |         },
   61 |     }
 ```
@@ -90,7 +90,7 @@ No parameters.
 | L56 | Report the application's static liveness status. |
 | L57 | Start the configuration-presence object. |
 | L58 | Report whether `GROQ_API_KEY` is nonempty, without exposing it. |
-| L59 | Report whether `CHROMA_HOST` is nonempty. |
+| L59 | Report whether `QDRANT_URL` is nonempty. |
 | L60 | Finish the configuration object. |
 | L61 | Return the assembled response. |
 

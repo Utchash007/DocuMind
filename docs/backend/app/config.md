@@ -51,3 +51,7 @@ Loads shared application settings for the API and standalone worker. `ROOT_ENV_P
 | L16 | `os.environ.setdefault(name, value)` — Set the environment entry only when it does not already exist, preserving shell precedence. The return value is not assigned here. |
 
 <!-- END LINE WALKTHROUGH -->
+
+### `vector_collection_name() -> str`
+
+**Inputs:** optional `QDRANT_COLLECTION` from the server environment. **Does:** strips whitespace and falls back to `documind_chunks_v2` if unset or empty. **Returns:** the internal collection name shared by the store, publication record and cleanup snapshot.

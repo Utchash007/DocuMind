@@ -13,7 +13,7 @@ class Document(CamelModel):
     """Public document payload.
 
     Excludes ``appwrite_file_id`` (server-only storage reference),
-    ``content_sha256`` and Chroma internals.  ``file_name`` is a display
+    ``content_sha256`` and Qdrant internals.  ``file_name`` is a display
     label; identity is ``id``.  ``processingError`` is a safe diagnostic
     summary only (never a raw provider payload).
     """

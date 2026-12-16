@@ -10,7 +10,7 @@ Return to the [project overview](../README.md).
 - Python **3.11+**, venv, and pip. The backend uses Python's `StrEnum`.
 - A PostgreSQL database you intend to use for this application, with permission to apply its schema migrations.
 - An Appwrite project, a private PDF bucket, and server API keys for authentication and storage operations.
-- Chroma Cloud credentials, a Groq API key, and access to the selected embedding provider.
+- Qdrant Cloud credentials, a Groq API key, and access to the selected embedding provider.
 
 The examples below assume you have a local checkout. Start each independent command block from the directory stated above it.
 
@@ -38,7 +38,7 @@ Fill in the files; if they already exist, merge the required settings.
 
 | File | Settings |
 | --- | --- |
-| Repository-root `.env` | `DATABASE_URL`; `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `APPWRITE_API_KEY`, `APPWRITE_STORAGE_BUCKET_ID`; `CHROMA_API_KEY`, `CHROMA_TENANT`, `CHROMA_DATABASE`; `GROQ_API_KEY` |
+| Repository-root `.env` | `DATABASE_URL`; `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `APPWRITE_API_KEY`, `APPWRITE_STORAGE_BUCKET_ID`; `QDRANT_URL`, `QDRANT_API_KEY` (optional `QDRANT_COLLECTION`); `GROQ_API_KEY` |
 | Repository-root `.env` — embeddings | `DOCUMIND_EMBEDDING_PROVIDER=hf` (default), with `HF_API_KEY` or `HF_TOKEN` as the bearer token when needed; or `DOCUMIND_EMBEDDING_PROVIDER=jina` with `JINA_API_KEY` |
 | `Frontend/.env.local` | `BACKEND_URL=http://127.0.0.1:8000` (or `CORS_ORIGIN_FROM_BACKEND`), `NEXT_PUBLIC_API_BASE_URL=/api/backend`, and server-only `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `APPWRITE_API_KEY` |
 | Repository-root `.env` — CORS | `CORS_FROM_FRONTEND=http://localhost:3000,http://127.0.0.1:3000`; add the exact deployed frontend origin when the frontend and API are hosted separately. Optional `CORS_FROM_FRONTEND_REGEX` covers dynamic hosts such as Vercel previews. |
@@ -174,14 +174,14 @@ Free-tier behavior:
 - The service sleeps after 15 minutes without inbound traffic. The frontend polls `GET /jobs/{jobId}` while a PDF is processing, which keeps it awake; closing the tab can pause indexing until the next visit.
 - A cold start takes about a minute.
 - The free instance has roughly 512 MB and less than one CPU. Keep `DOCUMIND_WORKER_CONCURRENCY=1`; large PDFs may still exhaust it.
-- Render may suspend a free service that generates an unusually high volume of outbound traffic. Indexing downloads from Appwrite and calls Chroma and the embedding provider, so watch the service status under load.
+- Render may suspend a free service that generates an unusually high volume of outbound traffic. Indexing downloads from Appwrite and calls Qdrant and the embedding provider, so watch the service status under load.
 - The monthly allowance covers about one always-on service. Render's free PostgreSQL expires 30 days after creation (with a 14-day grace period), so use a free Supabase/Neon database or a paid database by setting `DATABASE_URL`.
 - When you outgrow the free instance, move the worker to a paid Render Background Worker (`python -m app.workers.pdf_worker`) and run only `uvicorn app.main:app --host 0.0.0.0 --port $PORT` in the web service.
 - The Vercel proxy limit still applies: uploads above 4.5 MB need the direct-to-backend flow described in [Deploy the frontend to Vercel](../README.md#deploy-the-frontend-to-vercel).
 
 ## Check startup and troubleshoot
 
-Visit [localhost:8000/health](http://localhost:8000/health). It returns `status: "healthy"` plus configuration-presence flags. This is a liveness check, not a database or provider connectivity check; `CHROMA_HOST` affects only its Chroma flag. The actual Chroma Cloud connection uses the API key, tenant, and database.
+Visit [localhost:8000/health](http://localhost:8000/health). It returns `status: "healthy"` plus configuration-presence flags. This is a liveness check, not a database or provider connectivity check; `qdrant_url_loaded` checks only whether the endpoint is set. See [the Qdrant setup and cutover](qdrant.md).
 
 | Symptom | Check |
 | --- | --- |
@@ -190,7 +190,7 @@ Visit [localhost:8000/health](http://localhost:8000/health). It returns `status:
 | A PDF stays pending | The worker is running with the same database, bucket, and provider settings as the API |
 | Render reports “No open ports detected” | The Start Command is still `uvicorn app.main:app --port 8000 --reload`, which listens on `127.0.0.1:8000`. Save the Start Command as `bash scripts/start-render.sh` on **Settings**, then redeploy; that script binds `0.0.0.0:$PORT` and omits `--reload`. Redeploying without saving reuses the old command |
 | A PDF is rejected | It contains extractable text and is within 25 MiB / 200 pages; scanned image-only PDFs need OCR outside this app |
-| Indexing or answers fail | Worker/API logs and the configured embedding, Chroma, and Groq access; provider outages are surfaced rather than replaced with mock results |
+| Indexing or answers fail | Worker/API logs and the configured embedding, Qdrant, and Groq access; provider outages are surfaced rather than replaced with mock results |
 
 The Next.js proxy buffers **26 MiB** for the 25 MiB multipart upload budget. A deployed ingress must allow that envelope. Worker limits cannot be configured below the API budgets; increasing them does not raise the API or bucket caps. Production also needs worker supervision and live verification of authentication, storage, database behavior, and providers.
 

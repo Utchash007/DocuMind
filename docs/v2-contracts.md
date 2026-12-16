@@ -22,3 +22,7 @@ Titles are trimmed, nonblank, and at most 120 characters. Markdown must contain 
 `a2v2notes002` creates the table without touching existing workspace rows. Only a browser can read its own local storage. On session restore the client sends `{browserAccountId, id, sourceMessageId, title, text, citations, createdAt, updatedAt}` from `notemind-notes:<encoded Appwrite user ID>`. The server compares `browserAccountId` to the verified identity and independently checks project ownership. Handwritten notes keep their UUID. For a composite `projectId:messageId` bookmark, the client sends the message UUID as `id` and `sourceMessageId`; the server derives a stable note UUID, or matches a bookmark already saved for that message.
 
 Transfer keeps the edited title, Markdown, and timestamps. Evidence must match the owned source answer or a previously confirmed snapshot. A missing source with no citations can transfer as an independent note. A conflicting version or unverifiable citation returns `409`; malformed data, unavailable projects, and network failures also leave the browser original available. The client removes only the exact snapshot acknowledged by the server and offers retry and JSON recovery for remaining entries. Unsaved drafts and the retired `notemind-workspace` payload are not transfer inputs.
+
+## Vector storage
+
+See [Qdrant setup and index contract](qdrant.md). No application DB migration or vector backfill is performed.

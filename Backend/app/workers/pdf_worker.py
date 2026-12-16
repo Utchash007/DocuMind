@@ -25,7 +25,7 @@ python -m app.workers.pdf_worker --once --concurrency 1
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | ``DATABASE_URL`` | yes | PostgreSQL for the job queue (same DB as the API) |
-| ``CHROMA_API_KEY`` / ``CHROMA_TENANT`` / ``CHROMA_DATABASE`` | yes (process) | Chroma Cloud for ``documind_chunks_v2`` |
+| ``QDRANT_URL`` / ``QDRANT_API_KEY`` | yes (process) | Qdrant Cloud for ``documind_chunks_v2`` |
 | ``DOCUMIND_EMBEDDING_PROVIDER`` | no | ``hf`` (default, 384-d) or ``jina`` (1024-d) |
 | ``HF_API_KEY`` (or ``HF_TOKEN``) | when provider ``hf`` | Hugging Face embeddings |
 | ``JINA_API_KEY`` | when provider ``jina`` | Jina AI embeddings (``JINA_EMBEDDING_MODEL`` optional) |
@@ -210,7 +210,7 @@ def build_storage_adapter() -> StoragePort:
 def build_default_dependencies(
     config: WorkerConfig,
 ) -> tuple[JobQueueStore, StoragePort, EmbedderPort, IndexPort]:
-    """Production wiring: PG queue, private storage, embeddings, Chroma."""
+    """Production wiring: PG queue, private storage, embeddings, Qdrant."""
     embedding_config = EmbeddingConfig.from_env()
     if embedding_config.provider == PROVIDER_JINA and not (
         os.environ.get("JINA_API_KEY") or ""

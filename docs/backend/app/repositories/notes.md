@@ -2,7 +2,7 @@
 
 [Source](../../../../Backend/app/repositories/notes.py) · [Backend index](../../README.md) · [HTTP routes](../api/notes.md)
 
-Database reads derive ownership from `notes.project_id → projects.user_id`. Writes take a project lock so two note operations on the same project cannot both decide to create or edit the same note. The caller owns the transaction. No method contacts Appwrite Storage, Chroma, or a model provider.
+Database reads derive ownership from `notes.project_id → projects.user_id`. Writes take a project lock so two note operations on the same project cannot both decide to create or edit the same note. The caller owns the transaction. No method contacts Appwrite Storage, Qdrant, or a model provider.
 
 Unless noted otherwise, all parameters in the tables below are required and accept positional or keyword binding.
 

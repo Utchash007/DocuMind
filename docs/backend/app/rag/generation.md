@@ -236,7 +236,7 @@ No parameters.
 | `authorized_sources` | `Sequence[AuthorizedSource]`; required; keyword-only | Exact authorized document/version pairs; these bound the evidence search. |
 | `user_id` | `Any \| None`; default `None`; keyword-only | Internal PostgreSQL user UUID used for owner scoping, not the Appwrite account ID. |
 | `project_id` | `Any \| None`; default `None`; keyword-only | Project UUID used to constrain resource lookup or provider metadata. |
-| `collection` | `Any \| None`; default `None`; keyword-only | Injected Chroma-compatible collection; null selects the default when implemented. |
+| `collection` | `Any \| None`; default `None`; keyword-only | Injected Qdrant-compatible collection; null selects the default when implemented. |
 | `embedder` | `Any \| None`; default `None`; keyword-only | Embedding collaborator; the function selects its default only where explicitly shown. |
 | `groq_client` | `Any \| None`; default `None`; keyword-only | Optional synchronous Groq client used for structured answer generation. |
 
@@ -317,7 +317,7 @@ No parameters.
 | L135 | Declare parameter `authorized_sources` with annotation `Sequence[AuthorizedSource]`. Exact authorized document/version pairs; these bound the evidence search. |
 | L136 | Declare parameter `user_id` with annotation `Any \| None`. Internal PostgreSQL user UUID used for owner scoping, not the Appwrite account ID. |
 | L137 | Declare parameter `project_id` with annotation `Any \| None`. Project UUID used to constrain resource lookup or provider metadata. |
-| L138 | Declare parameter `collection` with annotation `Any \| None`. Injected Chroma-compatible collection; null selects the default when implemented. |
+| L138 | Declare parameter `collection` with annotation `Any \| None`. Injected Qdrant-compatible collection; null selects the default when implemented. |
 | L139 | Declare parameter `embedder` with annotation `Any \| None`. Embedding collaborator; the function selects its default only where explicitly shown. |
 | L140 | Declare parameter `groq_client` with annotation `Any \| None`. Optional synchronous Groq client used for structured answer generation. |
 | L141 | Finish/continue the signature; the declared return annotation is `GeneratedAnswer`. An annotation documents the contract but does not enforce ordinary Python return values. |
@@ -333,7 +333,7 @@ No parameters.
 | L153 | Supply `user_id` = `user_id`. Internal PostgreSQL user UUID used for owner scoping, not the Appwrite account ID. Evaluate the value as: the current `user_id` value. |
 | L154 | Supply `project_id` = `project_id`. Project UUID used to constrain resource lookup or provider metadata. Evaluate the value as: the current `project_id` value. |
 | L155 | Supply `authorized_sources` = `authorized_sources`. Exact authorized document/version pairs; these bound the evidence search. Evaluate the value as: the current `authorized_sources` value. |
-| L156 | Supply `collection` = `collection`. Injected Chroma-compatible collection; null selects the default when implemented. Evaluate the value as: the current `collection` value. |
+| L156 | Supply `collection` = `collection`. Injected Qdrant-compatible collection; null selects the default when implemented. Evaluate the value as: the current `collection` value. |
 | L157 | Supply `embedder` = `embedder`. Embedding collaborator; the function selects its default only where explicitly shown. Evaluate the value as: the current `embedder` value. |
 | L158 | Close the expression/container begun at L151; this delimiter adds no separate operation. The enclosing call/assignment uses the completed value. |
 | L159 | Evaluate the right-hand side, then bind/store it in `messages`: `build_llm_messages(question=question, history=history, context_chunks=chunks)` — Call [build_llm_messages](#walk-build-llm-messages) with the shown inputs; its own walkthrough describes the delegated branches, side effects, and result. |

@@ -1,6 +1,6 @@
 # Backend Python reference
 
-**57 Python files · 404 explicitly defined functions and methods.** This reference mirrors `Backend/`, including private helpers, nested functions, properties, protocol declarations, package initializers, and Alembic revisions.
+**58 Python files · 414 explicitly defined functions and methods.** This reference mirrors `Backend/`, including private helpers, nested functions, properties, protocol declarations, package initializers, and Alembic revisions.
 
 For example, `Backend/app/rag/generation.py` is documented in [app/rag/generation.md](app/rag/generation.md).
 
@@ -38,14 +38,14 @@ Next.js owns email-code/session handling. It sends a session-minted Appwrite JWT
 2. A short transaction reserves an idempotent document and `awaiting_upload` job. Repeated keys return the same pair for matching content and conflict for different content.
 3. Private Appwrite upload/inspection runs outside that transaction; finalization conditionally queues the job. `202` means accepted, not indexed.
 4. The standalone worker reconciles old work, claims due jobs using row locks/`SKIP LOCKED`, advances the lease token/attempt, and allocates an index version.
-5. A heartbeat renews the lease while the processor downloads, parses, embeds, and writes Chroma chunks into that version's namespace.
+5. A heartbeat renews the lease while the processor downloads, parses, embeds, and writes Qdrant chunks into that version's namespace.
 6. Queue completion checks publication conditions before updating document status and the active index pointer. Failed attempts retry with bounded backoff or become terminal. The detailed pages describe each guard and its limits.
 
 ### Conversation answers
 
 1. Message POST claims a user turn using its `clientRequestId`; completed duplicates replay their stored result.
 2. The repository captures exact live, completed `(documentId, indexVersion)` sources and bounded prior history, then closes its transactions before model work.
-3. BM25 and dense Chroma retrieval use the same authorized pairs plus owner/project scope and recheck returned metadata. Scores combine normalized sparse relevance and `1/(1+distance)` dense similarity equally; the best four chunks become evidence.
+3. BM25 and dense Qdrant retrieval use the same authorized pairs plus owner/project scope and recheck returned metadata. Scores combine normalized sparse relevance and `1/(1+distance)` dense similarity equally; the best four chunks become evidence.
 4. Groq `openai/gpt-oss-120b` runs at temperature 0 through Instructor JSON mode. History is prompt context, not citation evidence.
 5. Citation hints are matched back to retrieved text; persisted identity/page/source/version comes from the matched chunk. A guarded transaction persists the assistant result. Cancellation or obsolete claims prevent late answers from publishing.
 
@@ -84,7 +84,7 @@ On Render's free plan there is no background-worker service, so [`Backend/script
 | --- | --- |
 | `DATABASE_URL` | API/worker PostgreSQL sessions; Alembic reads shell configuration |
 | `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `APPWRITE_API_KEY`, `APPWRITE_STORAGE_BUCKET_ID` | Auth/private storage; see the respective factories for accepted aliases |
-| `CHROMA_API_KEY`, `CHROMA_TENANT`, `CHROMA_DATABASE` | Chroma Cloud indexing/retrieval |
+| `QDRANT_URL`, `QDRANT_API_KEY` (optional `QDRANT_COLLECTION`) | Qdrant Cloud indexing/retrieval |
 | `DOCUMIND_EMBEDDING_PROVIDER`, optional `HF_API_KEY`/`HF_TOKEN`, or `JINA_API_KEY` | HF 384-dimensional or Jina 1024-dimensional embeddings |
 | `GROQ_API_KEY` | Structured answer generation |
 | `DOCUMIND_ALLOW_MOCK_EMBEDDINGS` | Explicit deterministic-vector development mode |
@@ -110,7 +110,7 @@ Counts include explicitly defined methods, property getters, nested functions, a
 | [app/auth/config.py](app/auth/config.md) | 3 |
 | [app/auth/errors.py](app/auth/errors.md) | 7 |
 | [app/auth/principal.py](app/auth/principal.md) | 7 |
-| [app/config.py](app/config.md) | 1 |
+| [app/config.py](app/config.md) | 2 |
 | [app/db/__init__.py](app/db/__init__.md) | 0 |
 | [app/db/base.py](app/db/base.md) | 4 |
 | [app/db/models.py](app/db/models.md) | 1 |
@@ -128,6 +128,7 @@ Counts include explicitly defined methods, property getters, nested functions, a
 | [app/rag/embeddings.py](app/rag/embeddings.md) | 15 |
 | [app/rag/generation.py](app/rag/generation.md) | 3 |
 | [app/rag/indexing.py](app/rag/indexing.md) | 12 |
+| [app/rag/qdrant_store.py](app/rag/qdrant_store.md) | 9 |
 | [app/rag/pdf.py](app/rag/pdf.md) | 6 |
 | [app/rag/retrieval.py](app/rag/retrieval.md) | 8 |
 | [app/rag/text.py](app/rag/text.md) | 4 |

@@ -30,7 +30,7 @@ export PORT
 export PYTHONUNBUFFERED="${PYTHONUNBUFFERED:-1}"
 
 # Free instances have roughly 512 MB and less than one CPU. One in-flight PDF
-# at a time keeps Chroma, PDF parsing, and the API inside that budget.
+# at a time keeps Qdrant, PDF parsing, and the API inside that budget.
 export DOCUMIND_WORKER_CONCURRENCY="${DOCUMIND_WORKER_CONCURRENCY:-1}"
 export DOCUMIND_WORKER_POLL_INTERVAL_SECONDS="${DOCUMIND_WORKER_POLL_INTERVAL_SECONDS:-2}"
 

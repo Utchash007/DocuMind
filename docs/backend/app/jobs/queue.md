@@ -233,7 +233,7 @@ Accepts row-like objects and expected claim/time. Returns an allow flag plus rea
  203 |     now: datetime,
  204 | ) -> tuple[bool, str]:
  205 |     """Fenced-publication check for a ``process_document`` job.
- 206 | 
+ 206 |
  207 |     Returns ``(allowed, reason)``; ``reason`` is a stable token for
  208 |     logs/metrics (``ok``, ``lease_lost``, ``epoch_mismatch``,
  209 |     ``document_gone``, ``project_gone``, ``missing_index_version``,
@@ -454,7 +454,7 @@ Accepts trusted UUID ownership/target inputs, nullable live document FK, kind/ep
  275 |     stage: str | None = None,
  276 | ) -> ProcessingJob:
  277 |     """Insert or return one active job row in the caller's transaction.
- 278 | 
+ 278 |
  279 |     ``status`` is ``awaiting_upload`` for the upload reservation flow
  280 |     (A3 flips it to ``queued`` after storage completion) and ``queued``
  281 |     for retry/cleanup jobs.  The partial unique nonterminal
@@ -652,7 +652,7 @@ Returns `[]` for limit <1; otherwise locks up to `limit` due queued/retry-wait j
  344 |     session: Session, *, worker_id: str, limit: int, lease_seconds: int
  345 | ) -> list[JobClaim]:
  346 |     """Claim up to ``limit`` due jobs in the caller's transaction.
- 347 | 
+ 347 |
  348 |     Due = ``queued``/``retry_wait`` with ``available_at <= now`` and
  349 |     attempts remaining.  Rows are locked ``FOR UPDATE SKIP LOCKED`` in
  350 |     ``(available_at, created_at)`` order; each claimed row gets its
@@ -996,7 +996,7 @@ Builds values only for non-null supplied fields, then executes the same guarded 
 
 ### `complete_job(session, *, job_id, lease_token, worker_id, chunk_count=None) -> bool`
 
-Locks the job row. Missing is false; already-succeeded cleanup is true, and already-succeeded processing is true only if its version is still the document active pointer. Cleanup completion requires only current lease; processing uses `evaluate_publication`. Process success requires an explicit chunk count or `progress_total`, then writes document `Completed`, active version/count/time/Chroma references and clears its error. Both kinds set job succeeded, clear stage/errors/lease owner/expiry, set finish time, and flush. Returns true on success, false for a rejected fence. It does not hard-delete document/project rows or delete provider data; only the job row is explicitly locked by this function.
+Locks the job row. Missing is false; already-succeeded cleanup is true, and already-succeeded processing is true only if its version is still the document active pointer. Cleanup completion requires only current lease; processing uses `evaluate_publication`. Process success requires an explicit chunk count or `progress_total`, then writes document `Completed`, active version/count/time/Qdrant references and clears its error. Both kinds set job succeeded, clear stage/errors/lease owner/expiry, set finish time, and flush. Returns true on success, false for a rejected fence. It does not hard-delete document/project rows or delete provider data; only the job row is explicitly locked by this function.
 
 <!-- BEGIN LINE WALKTHROUGH -->
 <a id="walk-complete-job"></a>
@@ -1029,7 +1029,7 @@ Locks the job row. Missing is false; already-succeeded cleanup is true, and alre
  493 |     chunk_count: int | None = None,
  494 | ) -> bool:
  495 |     """Publish success in the caller's transaction after fencing checks.
- 496 | 
+ 496 |
  497 |     For ``process_document`` this is the atomic publication: verify the
  498 |     running job + unexpired lease/token + expected epoch + live
  499 |     document/project, then set the document ``Completed`` (active
@@ -1085,7 +1085,7 @@ Locks the job row. Missing is false; already-succeeded cleanup is true, and alre
  549 |         document.chunk_count = int(count)
  550 |         document.processed_at = now
  551 |         document.processing_error = None
- 552 |         document.chroma_collection = COLLECTION_NAME
+ 552 |         document.chroma_collection = vector_collection_name()  # legacy SQL column name
  553 |         document.chroma_document_id = str(job.index_version)
  554 |     job.status = STATUS_SUCCEEDED
  555 |     job.stage = None
@@ -1221,7 +1221,7 @@ Locks and checks the current lease; missing/stale returns false. Copies diagnost
  574 |     backoff_cap_seconds: int = DEFAULT_BACKOFF_CAP_SECONDS,
  575 | ) -> bool:
  576 |     """Move to ``retry_wait`` (bounded backoff) or terminal ``failed``.
- 577 | 
+ 577 |
  578 |     Guarded by the live lease; returns ``False`` (writing nothing) for
  579 |     a stale holder.  On terminal failure of a process job the document
  580 |     is marked ``Failed`` with the safe error summary -- but only when
@@ -1370,7 +1370,7 @@ Locks a job, returns false for missing/terminal state, otherwise increments toke
 ```text
  630 | def cancel_job(session: Session, *, job_id: UUID, reason: str) -> bool:
  631 |     """Cancel a nonterminal job (deletion/retry invalidation).
- 632 | 
+ 632 |
  633 |     Bumps ``lease_token`` so any in-flight worker holding the previous
  634 |     token is fenced out, then marks the job ``cancelled``.  Returns
  635 |     ``False`` when the job is already terminal or missing.
@@ -1632,7 +1632,7 @@ Locks and rechecks awaiting-upload state; missing/already-transitioned returns f
  725 |     error_message: str | None = None,
  726 | ) -> bool:
  727 |     """Apply a reconciliation outcome for an ``awaiting_upload`` job.
- 728 | 
+ 728 |
  729 |     ``outcome="queued"`` sets upload completion on the document (size,
  730 |     fingerprint, ``upload_completed_at``) and queues the job;
  731 |     ``outcome="failed"`` terminally fails job + document with the
@@ -1847,7 +1847,7 @@ Locks/rechecks the job; returns `skipped` if absent, non-running, expiry missing
  803 |     backoff_cap_seconds: int = DEFAULT_BACKOFF_CAP_SECONDS,
  804 | ) -> str:
  805 |     """Revoke one expired lease: requeue with backoff or fail.
- 806 | 
+ 806 |
  807 |     Returns ``"retry_wait"``, ``"failed"``, or ``"skipped"`` (the lease
  808 |     was renewed concurrently -- another worker is alive, leave it).
  809 |     """
@@ -1984,12 +1984,12 @@ Outer-joins target documents and locks bounded oldest queued/running/retry-wait 
  855 |     session: Session, *, limit: int, reason: str = "document was deleted"
  856 | ) -> int:
  857 |     """Cancel nonterminal *processing* jobs whose document is tombstoned/gone.
- 858 | 
+ 858 |
  859 |     Covers the delete race where A3 tombstoned a document but a process
  860 |     job was queued/retrying/running at the time.  Cancelling bumps the
  861 |     fencing token, so a live holder cannot publish into the deleted
  862 |     scope.
- 863 | 
+ 863 |
  864 |     ``delete_document`` jobs are deliberately excluded: their whole
  865 |     purpose is to remove the storage object and index versions *after*
  866 |     the row is tombstoned, so treating them as orphans would cancel the
@@ -2096,7 +2096,7 @@ Selects bounded process-job rows whose terminal version finished before the grac
  897 |     session: Session, *, now: datetime, grace_seconds: int, limit: int
  898 | ) -> list[SweepCandidate]:
  899 |     """Index namespaces eligible for the grace-period sweep.
- 900 | 
+ 900 |
  901 |     Covers terminal process jobs (their current version, which for
  902 |     failed/cancelled jobs is unpublished, and for succeeded jobs is the
  903 |     active version and therefore excluded) and any job's recorded

@@ -1,9 +1,9 @@
-﻿"""Versioned Chroma indexing: ``documind_chunks_v2`` publications.
+﻿"""Versioned Qdrant indexing: ``documind_chunks_v2`` publications.
 
 This is the index contract used for retrieval. Facts a retriever
 must rely on:
 
-* Collection name is ``COLLECTION_NAME`` (``documind_chunks_v2``) --
+* Collection defaults to ``COLLECTION_NAME`` (``documind_chunks_v2``) --
   never the legacy filename-keyed ``documind_chunks`` collection.
 * Every write targets one fresh ``index_version`` namespace per job
   attempt.  Only the PostgreSQL publication fence
@@ -11,7 +11,7 @@ must rely on:
   ``active_index_version`` pointer; a stale worker's vectors can only
   ever land in its obsolete namespace (JOB-08).
 * Canonical metadata on every record is exactly
-  ``CHROMA_METADATA_KEYS``: ``user_id``, ``project_id``,
+  ``CHUNK_METADATA_KEYS``: ``user_id``, ``project_id``,
   ``document_id``, ``index_version`` (all string UUIDs), ``source``
   (display file name), ``page`` (1-based int), ``chunk_id``.
 * Chunk IDs are deterministic (``{document_id}:{index_version}:p{page}:c{n}``)
@@ -31,19 +31,19 @@ nothing is published to PostgreSQL from this module.
 
 from __future__ import annotations
 
-import os
 from collections.abc import Callable, Sequence
 from typing import Any, Protocol
 from uuid import UUID
 
 
 
+from app.config import DEFAULT_VECTOR_COLLECTION
 from app.schemas.services import PdfChunk  # noqa: E402
 
-COLLECTION_NAME = "documind_chunks_v2"
+COLLECTION_NAME = DEFAULT_VECTOR_COLLECTION
 INDEX_BATCH_SIZE = 100
 
-CHROMA_METADATA_KEYS = (
+CHUNK_METADATA_KEYS = (
     "user_id",
     "project_id",
     "document_id",
@@ -55,7 +55,7 @@ CHROMA_METADATA_KEYS = (
 
 
 class IndexWriteError(Exception):
-    """Chroma write/delete failed (retryable job error)."""
+    """Qdrant write/delete failed (retryable job error)."""
 
     code = "index_write_failed"
     retryable = True
@@ -104,7 +104,7 @@ def version_where(
     document_id: UUID | str | None = None,
     index_version: UUID | str | None = None,
 ) -> dict[str, Any]:
-    """Chroma ``where`` filter for an exact (document, version) scope."""
+    """Qdrant ``where`` filter for an exact (document, version) scope."""
     clauses: list[dict[str, str]] = []
     if user_id is not None:
         clauses.append({"user_id": str(user_id)})
@@ -121,8 +121,8 @@ def version_where(
     return {"$and": clauses}
 
 
-class ChromaCollection(Protocol):
-    """The subset of the Chroma collection API this module uses."""
+class ChunkCollection(Protocol):
+    """Storage operations supplied by the Qdrant chunk adapter."""
 
     def upsert(
         self,
@@ -134,33 +134,23 @@ class ChromaCollection(Protocol):
     ) -> None:
         ...
 
-    def delete(self, *, where: dict[str, Any] | None = None, ids: Sequence[str] | None = None) -> None:
+    def delete(self, *, where: dict[str, Any]) -> None:
         ...
 
 
-def default_chroma_collection():
-    """Build the production ``documind_chunks_v2`` collection.
+def default_qdrant_collection():
+    """Resolve the shared Qdrant store lazily (no credentials/network on import)."""
+    from app.rag.qdrant_store import default_qdrant_collection as open_store
 
-    Uses ``CHROMA_API_KEY`` / ``CHROMA_TENANT`` / ``CHROMA_DATABASE``.
-    Constructed lazily so importing this
-    module never touches the network or requires credentials.
-    """
-    import chromadb
-
-    client = chromadb.CloudClient(
-        api_key=os.environ.get("CHROMA_API_KEY"),
-        tenant=os.environ.get("CHROMA_TENANT"),
-        database=os.environ.get("CHROMA_DATABASE"),
-    )
-    return client.get_or_create_collection(name=COLLECTION_NAME)
+    return open_store()
 
 
 class IndexService:
     """Protocol-shaped index publication (``PdfPipeline.publish_*``).
 
     The ``collection_factory`` is injectable: production uses
-    :func:`default_chroma_collection`; tests pass an in-memory double
-    implementing the :class:`ChromaCollection` protocol.  The optional
+    :func:`default_qdrant_collection`; tests pass an in-memory double
+    implementing the :class:`ChunkCollection` protocol.  The optional
     ``embedder`` honours the frozen protocol shape
     (``publish_index_version(..., chunks)`` with no embeddings
     argument): when ``embeddings`` is omitted, chunks are embedded
@@ -170,12 +160,12 @@ class IndexService:
 
     def __init__(
         self,
-        collection_factory: Callable[[], ChromaCollection] | None = None,
+        collection_factory: Callable[[], ChunkCollection] | None = None,
         *,
         batch_size: int = INDEX_BATCH_SIZE,
         embedder: Any | None = None,
     ) -> None:
-        self._factory = collection_factory or default_chroma_collection
+        self._factory = collection_factory or default_qdrant_collection
         self.batch_size = max(1, batch_size)
         self._embedder = embedder
 
@@ -242,7 +232,7 @@ class IndexService:
             except IndexWriteError:
                 raise
             except Exception as exc:
-                raise IndexWriteError(f"chroma upsert failed: {exc}") from exc
+                raise IndexWriteError("Qdrant chunk upload failed") from exc
             written += len(batch)
         return written
 
@@ -268,7 +258,7 @@ class IndexService:
         except IndexWriteError:
             raise
         except Exception as exc:
-            raise IndexWriteError(f"chroma namespace delete failed: {exc}") from exc
+            raise IndexWriteError("Qdrant namespace delete failed") from exc
 
     def delete_all_versions(
         self,
@@ -290,24 +280,24 @@ class IndexService:
             attempts += 1
         return attempts
 
-    def _collection(self) -> ChromaCollection:
+    def _collection(self) -> ChunkCollection:
         try:
             return self._factory()
         except IndexWriteError:
             raise
         except Exception as exc:
-            raise IndexWriteError(f"chroma collection unavailable: {exc}") from exc
+            raise IndexWriteError("Qdrant collection unavailable (check endpoint, credentials and collection schema)") from exc
 
 
 __all__ = [
-    "CHROMA_METADATA_KEYS",
+    "CHUNK_METADATA_KEYS",
     "COLLECTION_NAME",
     "INDEX_BATCH_SIZE",
-    "ChromaCollection",
+    "ChunkCollection",
     "IndexService",
     "IndexWriteError",
     "build_metadata",
     "chunk_id_for",
-    "default_chroma_collection",
+    "default_qdrant_collection",
     "version_where",
 ]

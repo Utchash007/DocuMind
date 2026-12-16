@@ -2,7 +2,7 @@
 
 Retrieval is the only evidence path for answers: conversation history
 is context, retrieved PDF text is evidence (``plan.md`` section 5.3).
-Both the BM25 corpus load and the dense Chroma query filter by
+Both the BM25 corpus load and the dense Qdrant query filter by
 internal user, project, and the *exact* permitted
 ``(document_id, index_version)`` pairs — independent document/version
 lists must never admit a wrong pairing.  Every returned chunk is
@@ -19,7 +19,7 @@ Hybrid scoring:
 Collection: ``documind_chunks_v2``. Canonical chunk metadata (written by the
 worker): ``user_id``, ``project_id``, ``document_id``,
 ``index_version``, ``source``, ``page``, ``chunk_id`` (the seven keys
-in ``app.rag.indexing.CHROMA_METADATA_KEYS``), string UUIDs, 1-based
+in ``app.rag.indexing.CHUNK_METADATA_KEYS``), string UUIDs, 1-based
 ``page`` ints, deterministic IDs
 ``{document_id}:{index_version}:p{page}:c{n}``.
 
@@ -39,7 +39,6 @@ from app.schemas.services import AuthorizedSource
 from app.rag.indexing import version_where
 from app.rag.text import BM25Retriever
 
-TARGET_COLLECTION = "documind_chunks_v2"
 BEST_N = 4
 DENSE_CANDIDATES = 10
 Embedder = Callable[[Sequence[str]], list[list[float]]]
@@ -67,11 +66,11 @@ class RetrievedChunk:
     project_id: UUID
 
 
-def get_chroma_collection():
+def get_qdrant_collection():
     """Resolve the canonical v2 collection lazily; tests inject a double."""
-    from app.rag.indexing import default_chroma_collection
+    from app.rag.indexing import default_qdrant_collection
 
-    return default_chroma_collection()
+    return default_qdrant_collection()
 
 
 def default_embedder(texts: Sequence[str]) -> list[list[float]]:
@@ -93,7 +92,7 @@ def build_retrieval_where(
     project_id: UUID,
     authorized_sources: Sequence[AuthorizedSource],
 ) -> dict[str, Any]:
-    """Build the Chroma ``where`` filter for an exact authorized pair set.
+    """Build the Qdrant ``where`` filter for an exact authorized pair set.
 
     Each permitted pair compiles to one ``$and`` clause (via
     :func:`version_where` — document and version correlated per
@@ -240,10 +239,12 @@ def retrieve_context(
     allowed_pairs = {
         (source.document_id, source.index_version) for source in authorized_sources
     }
-    collection = collection or get_chroma_collection()
     embedder = embedder or default_embedder
-
-    data = collection.get(where=where)
+    try:
+        collection = collection or get_qdrant_collection()
+        data = collection.get(where=where)
+    except Exception as exc:
+        raise IndexUnavailableError("Vector index is unavailable. Please retry.") from exc
     chunks: list[RetrievedChunk] = []
     for chunk_id, text, metadata in zip(
         data.get("ids") or [],
@@ -274,11 +275,14 @@ def retrieve_context(
     bm25_scores = bm25.get_scores(question)
 
     query_vector = _embed_query(embedder, question)
-    vector_results = collection.query(
-        query_embeddings=[query_vector],
-        n_results=min(DENSE_CANDIDATES, len(chunks)),
-        where=where,
-    )
+    try:
+        vector_results = collection.query(
+            query_embeddings=[query_vector],
+            n_results=min(DENSE_CANDIDATES, len(chunks)),
+            where=where,
+        )
+    except Exception as exc:
+        raise IndexUnavailableError("Vector search is unavailable. Please retry.") from exc
     dense_scores: dict[str, float] = {}
     if vector_results and vector_results.get("ids"):
         for identifier, distance in zip(
@@ -294,13 +298,12 @@ def retrieve_context(
 
 __all__ = [
     "BEST_N",
-    "TARGET_COLLECTION",
     "IndexUnavailableError",
     "NoReadySourcesError",
     "RetrievedChunk",
     "build_retrieval_where",
     "default_embedder",
-    "get_chroma_collection",
+    "get_qdrant_collection",
     "merge_hybrid_scores",
     "retrieve_context",
 ]

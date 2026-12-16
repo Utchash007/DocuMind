@@ -109,7 +109,7 @@ Returns `(outcome, code, message)`. Missing info fails as `storage_missing`. Com
   87 |     expected_size_bytes: int | None,
   88 | ) -> tuple[str, str | None, str | None]:
   89 |     """Pure decision: queue vs. fail an expired ``awaiting_upload`` job.
-  90 | 
+  90 |
   91 |     Returns ``(outcome, error_code, error_message)`` where ``outcome``
   92 |     is ``"queued"`` or ``"failed"``.  A file counts as complete when
   93 |     chunk completion is satisfied (``chunks_uploaded == chunks_total``
@@ -256,7 +256,7 @@ Accepts UUID/string versions and document liveness. Returns true if document is 
  133 |     document_live: bool,
  134 | ) -> bool:
  135 |     """Pure guard: may this namespace be swept right now?
- 136 | 
+ 136 |
  137 |     Never the active version of a live document (JOB-09/11).  Versions
  138 |     of documents that are gone/tombstoned are always sweepable.
  139 |     """
@@ -787,7 +787,7 @@ Returns empty report without an index adapter. Otherwise loads candidates, re-re
 | L283 | Close the expression/container begun at L280; this delimiter adds no separate operation. The enclosing call/assignment uses the completed value. |
 | L284 | Skip the rest of this iteration and advance the innermost loop to its next item; active finally/context exits still apply. |
 | L285 | Enter the protected block; failures are matched against `Exception` in order. |
-| L286 | `self.index_service.delete_index_version` with the arguments detailed below — Delete the exact user/project/document/version namespace from Chroma; this does not change the active SQL pointer. The return value is not assigned here. |
+| L286 | `self.index_service.delete_index_version` with the arguments detailed below — Delete the exact user/project/document/version namespace from Qdrant; this does not change the active SQL pointer. The return value is not assigned here. |
 | L287 | Supply `user_id` = `candidate.owner_user_id`. Internal PostgreSQL user UUID used for owner scoping, not the Appwrite account ID. Evaluate the value as: the `owner_user_id` attribute of `candidate`. |
 | L288 | Supply `project_id` = `candidate.project_id`. Project UUID used to constrain resource lookup or provider metadata. Evaluate the value as: the `project_id` attribute of `candidate`. |
 | L289 | Supply `document_id` = `candidate.target_document_id`. Document UUID; filenames do not establish document identity. Evaluate the value as: the `target_document_id` attribute of `candidate`. |
@@ -835,7 +835,7 @@ Uses supplied time or UTC now for all passes. Creates four zero-argument lambdas
  306 |     def run_once(self, now: datetime | None = None) -> ReconcileReport:
  307 |         """Run all four passes; one pass failing never blocks the rest."""
  308 |         from app.db.base import utcnow
- 309 | 
+ 309 |
  310 |         moment = now or utcnow()
  311 |         total = ReconcileReport()
  312 |         passes = (

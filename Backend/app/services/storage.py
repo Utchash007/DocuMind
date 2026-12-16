@@ -112,6 +112,7 @@ import re
 import uuid
 from typing import Any
 
+from app.config import vector_collection_name
 from app.limits import MAX_PDF_PAGES, MAX_PDF_SIZE_BYTES
 from app.schemas.services import StorageFileInfo
 
@@ -121,9 +122,8 @@ from app.schemas.services import StorageFileInfo
 
 # Shared budgets live in app.limits. The proxy reserves extra multipart
 # overhead; page count is enforced during worker extraction.
-
-#: Chroma collection for owned document/version retrieval.
-V2_CHROMA_COLLECTION = "documind_chunks_v2"
+# Vector collection names are resolved after environment loading so the worker
+# records the same collection in snapshots as the API uses for retrieval.
 
 PDF_MIME_TYPE = "application/pdf"
 PDF_EXTENSION = ".pdf"
@@ -282,12 +282,12 @@ def make_resource_snapshot(
     file_name: str,
     file_size: int,
     content_sha256: str,
-    chroma_collection: str = V2_CHROMA_COLLECTION,
+    chroma_collection: str | None = None,
     active_index_version: str | None = None,
 ) -> dict[str, Any]:
     """Immutable ``processing_jobs.resource_snapshot`` for one document.
 
-    Carries trusted bucket/file/Chroma references so job history and
+    Carries trusted bucket/file/Qdrant references so job history and
     cleanup survive deletion of the document/project rows (plan §3.2).
     The snapshot is a JSON *object* (DB check ``resource_snapshot_is_object``).
     """
@@ -297,7 +297,7 @@ def make_resource_snapshot(
         "file_name": file_name,
         "file_size": file_size,
         "content_sha256": content_sha256,
-        "chroma_collection": chroma_collection,
+        "chroma_collection": chroma_collection or vector_collection_name(),  # historical snapshot key
     }
     if active_index_version is not None:
         snapshot["active_index_version"] = active_index_version
@@ -802,7 +802,6 @@ __all__ = [
     "PDF_MAGIC",
     "PDF_MIME_TYPE",
     "STORAGE_BUCKET_SETTINGS",
-    "V2_CHROMA_COLLECTION",
     "AppwriteStorageAdapter",
     "InMemoryStorageAdapter",
     "RangeNotSatisfiableError",

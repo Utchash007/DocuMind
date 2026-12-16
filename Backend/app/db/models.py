@@ -471,7 +471,7 @@ class ProcessingJob(Base):
     The worker claims due rows with ``FOR UPDATE SKIP LOCKED`` in a short
     transaction, increments ``lease_token`` (fencing token) and
     ``attempt_count`` before releasing the lock, and performs all external
-    work (Storage/Chroma/providers) *outside* any open transaction.
+    work (Storage/Qdrant/providers) *outside* any open transaction.
     Progress/completion/failure updates must re-check the current
     unexpired ``(lease_owner, lease_token)`` claim.
 

@@ -14,6 +14,6 @@ export interface HealthResponse {
   status: string;
   config: {
     groq_api_key_loaded: boolean;
-    chroma_host_loaded: boolean;
+    qdrant_url_loaded: boolean;
   };
 }

@@ -2,7 +2,7 @@
 
 The worker's durability story: a job is only ever *triggered* by a PG
 row, so a reconciler periodically repairs every place where reality
-(storage, Chroma, a dead worker) can drift from the rows:
+(storage, Qdrant, a dead worker) can drift from the rows:
 
 1. **Expired ``awaiting_upload``** (UPL-05/06): jobs whose reservation
    aged past the TTL are inspected in storage.  A complete file (chunk
@@ -20,12 +20,12 @@ row, so a reconciler periodically repairs every place where reality
    ``delete_document`` jobs are left alone: they are the cleanup path
    for the tombstoned storage object and index versions.
 4. **Grace-period sweep** (JOB-11): unpublished/superseded index
-   namespaces older than the grace window are deleted from Chroma.
+   namespaces older than the grace window are deleted from Qdrant.
    The document's active pointer is **re-read immediately before each
    delete** -- a lost commit acknowledgment means publication may have
    succeeded, and the active version must never be swept (JOB-09).
 
-All storage/Chroma calls happen outside DB transactions (find -> act
+All storage/Qdrant calls happen outside DB transactions (find -> act
 -> apply).  Each pass is best-effort and isolated: a provider outage
 in one pass is logged and retried on the next loop, never fatal to
 the worker (JOB-06 restart resilience).

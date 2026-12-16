@@ -80,7 +80,7 @@ from app.jobs.errors import (  # noqa: E402
     ERROR_LEASE_EXPIRED,
     compute_backoff_seconds,
 )
-from app.rag.indexing import COLLECTION_NAME  # noqa: E402
+from app.config import vector_collection_name  # noqa: E402
 from app.schemas.services import JobClaim  # noqa: E402
 
 KIND_PROCESS = "process_document"
@@ -549,7 +549,7 @@ def complete_job(
         document.chunk_count = int(count)
         document.processed_at = now
         document.processing_error = None
-        document.chroma_collection = COLLECTION_NAME
+        document.chroma_collection = vector_collection_name()  # legacy SQL column name
         document.chroma_document_id = str(job.index_version)
     job.status = STATUS_SUCCEEDED
     job.stage = None
@@ -978,7 +978,7 @@ class JobQueueStore:
     ``session_factory`` is a SQLAlchemy ``sessionmaker`` (see
     ``app.db.session.make_worker_session_factory``).  Provider work
     never happens inside these transactions -- the processor commits
-    the claim before touching storage/embeddings/Chroma, then commits
+    the claim before touching storage/embeddings/Qdrant, then commits
     the fenced result afterwards.
     """
 

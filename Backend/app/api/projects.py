@@ -24,7 +24,7 @@ Database wiring
 ---------------
 Reads/writes use the ``get_db`` session dependency.
 Handlers ``flush`` via repositories and ``commit`` here;
-no transaction is held across Storage/Chroma/provider calls.
+no transaction is held across Storage/Qdrant/provider calls.
 """
 
 from __future__ import annotations

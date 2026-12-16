@@ -9,7 +9,7 @@ FastAPI handlers and the worker run in a threadpool).
 
 Global rules for every signature here:
 
-* Network calls (Appwrite, Chroma, Groq, Hugging Face) run **outside**
+* Network calls (Appwrite, Qdrant, Groq, Hugging Face) run **outside**
   any open database transaction.  Claim/persist -> commit -> provider
   call -> persist result guarded by the fencing token.
 * The worker imports these shared services, never HTTP handlers or the

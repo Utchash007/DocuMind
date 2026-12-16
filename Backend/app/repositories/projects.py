@@ -25,7 +25,7 @@ cleanup status after a document/project is deleted (DEL-06).
 
 All functions are synchronous and perform no network I/O.  Write
 helpers only ``flush``; the handler owns ``commit``/``rollback`` and
-must not hold a transaction open across Storage/Chroma/provider calls.
+must not hold a transaction open across Storage/Qdrant/provider calls.
 """
 
 from __future__ import annotations

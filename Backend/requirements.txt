@@ -1,7 +1,7 @@
 fastapi
 uvicorn[standard]
 groq
-chromadb
+qdrant-client>=1.14,<2
 pydantic
 python-dotenv
 httpx

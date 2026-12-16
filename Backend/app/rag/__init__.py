@@ -1,7 +1,7 @@
 """RAG services: PDF extraction, embeddings, versioned indexing.
 
 Retrieval contract: :mod:`app.rag.indexing` writes collection
-``documind_chunks_v2`` with Chroma metadata keys ``user_id``,
+``documind_chunks_v2`` with Qdrant metadata keys ``user_id``,
 ``project_id``, ``document_id``, ``index_version``, ``source``,
 ``page``, ``chunk_id`` and deterministic chunk IDs of the form
 ``{document_id}:{index_version}:p{page}:c{index}``.  Embeddings are
@@ -10,7 +10,7 @@ Jina AI (1024-d), computed in batches of 16 by
 :class:`app.rag.embeddings.EmbeddingService`.
 
 Everything here is synchronous and holds no database transaction:
-providers (Hugging Face, Jina AI, Chroma) are called outside any open
+providers (Hugging Face, Jina AI, Qdrant) are called outside any open
 transaction; callers persist results separately, fenced by the job
 lease (see :mod:`app.jobs.queue`).
 """
@@ -24,7 +24,7 @@ from app.rag.embeddings import (
     deterministic_fallback_embedding,
 )
 from app.rag.indexing import (
-    CHROMA_METADATA_KEYS,
+    CHUNK_METADATA_KEYS,
     COLLECTION_NAME,
     IndexService,
     IndexWriteError,
@@ -44,7 +44,7 @@ from app.rag.pdf import (
 )
 
 __all__ = [
-    "CHROMA_METADATA_KEYS",
+    "CHUNK_METADATA_KEYS",
     "COLLECTION_NAME",
     "EMBEDDING_DIM",
     "EmbeddingProviderError",

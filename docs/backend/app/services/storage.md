@@ -6,7 +6,7 @@ Private Appwrite Storage adapter, PDF byte/range helpers, environment configurat
 
 ## Constants and errors
 
-- Imports the 25 MiB / 200-page budgets. PDF constants are `.pdf`, `application/pdf`, and `%PDF-`; `V2_CHROMA_COLLECTION = "documind_chunks_v2"`.
+- Imports the 25 MiB / 200-page budgets. PDF constants are `.pdf`, `application/pdf`, and `%PDF-`; `None = "documind_chunks_v2"`.
 - `STORAGE_BUCKET_SETTINGS` describes file security enabled, no bucket permissions, PDF-only extension, 25 MiB cap, encryption enabled, antivirus disabled, no compression, transformations disabled. The constant itself does not create or update a remote bucket.
 - `APPWRITE_REQUIRED_SCOPES` lists bucket read/write and file create/read/update/delete scopes.
 - `StorageError` is the base; `StorageNotFoundError`, `StorageUnavailableError`, `StorageConflictError`, and `RangeNotSatisfiableError` distinguish adapter failures. API handlers translate them to safe HTTP responses. `_wrap` can retain raw provider text internally, so callers should not expose its exception string directly.
@@ -370,7 +370,7 @@ No parameters.
 
 <!-- END LINE WALKTHROUGH -->
 
-### `make_resource_snapshot(*, bucket_id, file_id, file_name, file_size, content_sha256, chroma_collection=V2_CHROMA_COLLECTION, active_index_version=None) -> dict[str, Any]`
+### `make_resource_snapshot(*, bucket_id, file_id, file_name, file_size, content_sha256, chroma_collection=None, active_index_version=None) -> dict[str, Any]`
 
 **Arguments:** Trusted storage references, display name, integer byte size, hash, collection name, optional version string. **Returns:** A new JSON-compatible dictionary containing those fields. **Work:** Copies required values and adds `active_index_version` only when non-null. This producer uses `file_size`/`content_sha256`; worker readers also understand alternate expected-size/hash keys. It performs no I/O or validation.
 
@@ -390,7 +390,7 @@ No parameters.
 | `file_name` | `str`; required; keyword-only | Display PDF filename; immutable IDs establish ownership and evidence identity. |
 | `file_size` | `int`; required; keyword-only | PDF size in bytes recorded in document metadata or checked during upload. |
 | `content_sha256` | `str`; required; keyword-only | Lowercase SHA-256 content fingerprint used for upload identity/integrity expectations. |
-| `chroma_collection` | `str`; default `V2_CHROMA_COLLECTION`; keyword-only | Caller-supplied chroma collection; each read, transformation, and validation is traced below. |
+| `chroma_collection` | `str`; default `None`; keyword-only | Optional collection override; None resolves the runtime configuration; each read, transformation, and validation is traced below. |
 | `active_index_version` | `str \| None`; default `None`; keyword-only | Caller-supplied active index version; each read, transformation, and validation is traced below. |
 
 **Declared result:** `dict[str, Any]`. The overview above explains the returned value and failure cases.
@@ -405,12 +405,12 @@ No parameters.
  282 |     file_name: str,
  283 |     file_size: int,
  284 |     content_sha256: str,
- 285 |     chroma_collection: str = V2_CHROMA_COLLECTION,
+ 285 |     chroma_collection: str | None = None,
  286 |     active_index_version: str | None = None,
  287 | ) -> dict[str, Any]:
  288 |     """Immutable ``processing_jobs.resource_snapshot`` for one document.
  289 | 
- 290 |     Carries trusted bucket/file/Chroma references so job history and
+ 290 |     Carries trusted bucket/file/Qdrant references so job history and
  291 |     cleanup survive deletion of the document/project rows (plan §3.2).
  292 |     The snapshot is a JSON *object* (DB check ``resource_snapshot_is_object``).
  293 |     """
@@ -420,7 +420,7 @@ No parameters.
  297 |         "file_name": file_name,
  298 |         "file_size": file_size,
  299 |         "content_sha256": content_sha256,
- 300 |         "chroma_collection": chroma_collection,
+ 300 |         "chroma_collection": chroma_collection or vector_collection_name(),  # historical snapshot key
  301 |     }
  302 |     if active_index_version is not None:
  303 |         snapshot["active_index_version"] = active_index_version
@@ -438,7 +438,7 @@ No parameters.
 | L282 | Declare parameter `file_name` with annotation `str`. Display PDF filename; immutable IDs establish ownership and evidence identity. |
 | L283 | Declare parameter `file_size` with annotation `int`. PDF size in bytes recorded in document metadata or checked during upload. |
 | L284 | Declare parameter `content_sha256` with annotation `str`. Lowercase SHA-256 content fingerprint used for upload identity/integrity expectations. |
-| L285 | Declare parameter `chroma_collection` with annotation `str`. Caller-supplied chroma collection; its uses and transformations are traced below. |
+| L285 | Declare parameter `chroma_collection` with annotation `str`. Optional collection override; None resolves the runtime configuration; its uses and transformations are traced below. |
 | L286 | Declare parameter `active_index_version` with annotation `str \| None`. Caller-supplied active index version; its uses and transformations are traced below. |
 | L287 | Finish/continue the signature; the declared return annotation is `dict[str, Any]`. An annotation documents the contract but does not enforce ordinary Python return values. |
 | L288 | Function docstring: descriptive metadata, not an executed processing step. The walkthrough follows the executable body when older wording differs. |

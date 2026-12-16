@@ -164,7 +164,7 @@ class Citation(CamelModel):
 
     This is the persisted ``messages.citations`` element shape and the
     public wire shape (``plan.md`` section 4.2).  ``index_version`` is the
-    Chroma index namespace the chunk was retrieved from. Identity must
+    Qdrant index namespace the chunk was retrieved from. Identity must
     come from an authorized matched chunk, never from a filename alone.
     """
 
