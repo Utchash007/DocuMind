@@ -78,6 +78,20 @@ async function proxy(request: Request, context: ProxyContext) {
       init,
     );
     const responseHeaders = new Headers({ "Cache-Control": "no-store" });
+    if (upstream.ok && method === "POST" && path[2] === "uploads" && path[3] === "ticket") {
+      // Only the configured API may receive the PDF. Never use a client-supplied target.
+      const target = new URL(`${base}/projects/${path[1]}/uploads`);
+      const local = ["localhost", "127.0.0.1", "[::1]"].includes(target.hostname);
+      if (target.username || target.password || target.search || target.hash ||
+          (target.protocol !== "https:" && !(local && target.protocol === "http:"))) {
+        return Response.json({ detail: "Configure a public HTTPS backend URL for uploads." }, { status: 503 });
+      }
+      const { ticket } = await upstream.json();
+      if (typeof ticket !== "string" || !ticket) {
+        return Response.json({ detail: "Invalid upload authorization." }, { status: 502 });
+      }
+      return Response.json({ ticket, uploadUrl: target.href }, { headers: responseHeaders });
+    }
     for (const name of ["content-type", "content-disposition", "accept-ranges", "content-range"]) {
       const value = upstream.headers.get(name);
       if (value) responseHeaders.set(name, value);

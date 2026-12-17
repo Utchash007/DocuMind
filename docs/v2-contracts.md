@@ -2,6 +2,14 @@
 
 FastAPI publishes its route and schema reference at `/docs` and `/openapi.json`. The web app calls the allowlisted routes through `/api/backend` with a session-bound credential. [Backend reference](backend/README.md) · [TypeScript DTOs](../Frontend/src/lib/api-types.ts).
 
+## Direct PDF uploads
+
+1. The browser posts to `/api/backend/projects/{projectId}/uploads/ticket` with a UUID `Idempotency-Key` and no file. Next.js checks the request origin and session and calls FastAPI’s `POST /projects/{projectId}/uploads/ticket` with a server-minted Appwrite JWT. FastAPI checks onboarding and project ownership and returns `200 {ticket}` with `Cache-Control: no-store`. Next.js adds `uploadUrl` from its configured API origin.
+2. The browser posts multipart field `file` directly to `POST /projects/{projectId}/uploads` at that URL. It sends `Authorization: Upload <ticket>` and the same `Idempotency-Key`, without cross-origin cookies. This route is excluded from the Next.js allowlist. Keep the ticket in memory and out of URLs, logs and persistent storage.
+3. The API verifies the signature and five-minute expiry, reloads the account, rechecks onboarding and project ownership, then runs the same PDF validation, reservation and private storage operations as `POST /projects/{projectId}/documents`. The original JWT-authenticated endpoint remains available. Both return `202 {document, job}`. Poll `GET /jobs/{jobId}` through the proxy for processing status.
+
+Tickets authorize one user, project and request key. A ticket may be replayed until expiry, including after sign-out. Reusing a key with identical content returns the original pair. Different content returns `409`. Invalid, expired or mismatched tickets return `401`, incomplete onboarding returns `403`, and inaccessible projects return `404`. A missing or invalid UUID key or invalid PDF returns `422`. PDFs require extractable text and are limited to 25 MiB and 200 pages.
+
 ## Saved notes
 
 Notes belong to a project; the live project's `user_id` determines ownership. Each route requires a verified, onboarded account. Foreign and deleted projects return `404`. All note responses contain `id`, `projectId`, nullable `sourceMessageId`, `title`, Markdown `text`, `citations`, ISO `createdAt` and `updatedAt`, and integer `revision` (initially `1`).
