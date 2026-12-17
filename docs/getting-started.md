@@ -45,7 +45,7 @@ Fill in the files; if they already exist, merge the required settings.
 
 Use the same Appwrite endpoint and project in both files. The endpoint includes `/v1`, for example `https://<REGION>.cloud.appwrite.io/v1`. Next.js needs its server auth key; the backend key needs its storage permissions. Keep credentials server-side: API keys must never use a `NEXT_PUBLIC_` prefix. Public endpoint/project fallback variables are optional when the server variables are set.
 
-When the frontend and API are hosted separately, set `CORS_FROM_FRONTEND` to the exact browser origin(s) of the deployed frontend; the API authenticates with bearer JWTs, so credentials are not enabled and a wildcard is not appropriate. Add each preview hostname or use `CORS_FROM_FRONTEND_REGEX` for dynamic preview domains. On the frontend, `CORS_ORIGIN_FROM_BACKEND` names the API origin; it is the fallback for `BACKEND_URL`.
+When the frontend and API are hosted separately, set `CORS_FROM_FRONTEND` to the exact browser origin(s) of the deployed frontend. Direct uploads use a signed ticket without cross-origin cookies. Add each preview hostname or use `CORS_FROM_FRONTEND_REGEX` for dynamic preview domains. On the frontend, `CORS_ORIGIN_FROM_BACKEND` names the API origin; it is the fallback for `BACKEND_URL`.
 
 The API and worker load the repository-root `.env`; existing shell variables take precedence. Alembic reads `DATABASE_URL` from the shell instead. The backend examples also contain obsolete `ENABLE_LEGACY_API` and test-runner comments; v1 routes and project test runners are retired, and these settings do not restore them.
 
@@ -127,7 +127,7 @@ The backend exposes [interactive docs](http://localhost:8000/docs), [ReDoc](http
 
 ## 4b. Deploy the frontend to Vercel
 
-Local development uses the three terminals above. To host the frontend on Vercel, keep the API, worker, and PostgreSQL database on long-lived infrastructure (the [Render free-plan service](#4c-deploy-the-api-and-worker-on-render-free-plan) runs the API and worker together), set the Vercel **Root Directory** to `Frontend`, and configure `BACKEND_URL` plus the Appwrite server variables. Vercel Web Analytics is already integrated. See [Deploy the frontend to Vercel](../README.md#deploy-the-frontend-to-vercel) for the full checklist and the platform request-size limit.
+Local development uses the three terminals above. To host the frontend on Vercel, keep the API, worker, and PostgreSQL database on long-lived infrastructure (the [Render free-plan service](#4c-deploy-the-api-and-worker-on-render-free-plan) runs the API and worker together), set the Vercel **Root Directory** to `Frontend`, and configure `BACKEND_URL` plus the Appwrite server variables. Vercel Web Analytics is already integrated. See [Deploy the frontend to Vercel](../README.md#deploy-the-frontend-to-vercel) for the full checklist and the direct PDF upload configuration.
 
 To add New Relic, put the license key in the runtime environment of each process:
 
@@ -177,7 +177,7 @@ Free-tier behavior:
 - Render may suspend a free service that generates an unusually high volume of outbound traffic. Indexing downloads from Appwrite and calls Qdrant and the embedding provider, so watch the service status under load.
 - The monthly allowance covers about one always-on service. Render's free PostgreSQL expires 30 days after creation (with a 14-day grace period), so use a free Supabase/Neon database or a paid database by setting `DATABASE_URL`.
 - When you outgrow the free instance, move the worker to a paid Render Background Worker (`python -m app.workers.pdf_worker`) and run only `uvicorn app.main:app --host 0.0.0.0 --port $PORT` in the web service.
-- The Vercel proxy limit still applies: uploads above 4.5 MB need the direct-to-backend flow described in [Deploy the frontend to Vercel](../README.md#deploy-the-frontend-to-vercel).
+- Deploy the API first. In browser network tools, confirm a small `POST …/uploads/ticket` goes to Vercel, followed by a multipart `POST …/uploads` directly to Render returning `202`.
 
 ## Check startup and troubleshoot
 
@@ -189,22 +189,25 @@ Visit [localhost:8000/health](http://localhost:8000/health). It returns `status:
 | Workspace requests fail | FastAPI is running, `BACKEND_URL` points to it, both servers use the same Appwrite project, and the database schema is applied |
 | A PDF stays pending | The worker is running with the same database, bucket, and provider settings as the API |
 | Render reports “No open ports detected” | The Start Command is still `uvicorn app.main:app --port 8000 --reload`, which listens on `127.0.0.1:8000`. Save the Start Command as `bash scripts/start-render.sh` on **Settings**, then redeploy; that script binds `0.0.0.0:$PORT` and omits `--reload`. Redeploying without saving reuses the old command |
+| Ticket succeeds but upload cannot connect | `BACKEND_URL` points directly to the public HTTPS API and `CORS_FROM_FRONTEND` includes the exact frontend origin. Check the API preflight for `Authorization` and `Idempotency-Key`. |
 | A PDF is rejected | It contains extractable text and is within 25 MiB / 200 pages; scanned image-only PDFs need OCR outside this app |
 | Indexing or answers fail | Worker/API logs and the configured embedding, Qdrant, and Groq access; provider outages are surfaced rather than replaced with mock results |
 
-The Next.js proxy buffers **26 MiB** for the 25 MiB multipart upload budget. A deployed ingress must allow that envelope. Worker limits cannot be configured below the API budgets; increasing them does not raise the API or bucket caps. Production also needs worker supervision and live verification of authentication, storage, database behavior, and providers.
+Allow **26 MiB** at the FastAPI ingress for a 25 MiB PDF plus multipart overhead. Browser uploads bypass the Next.js function body limit. Worker limits cannot be configured below the API budgets. Increasing them does not raise the API or bucket caps. Production also needs worker supervision and live verification of authentication, storage, database behavior, and providers.
 
 For a production frontend build, run `npm run build` and then `npm run start` from `Frontend/`. This starts only Next.js; the API and worker are separate processes.
 
 ## Use the API directly
 
-Workspace endpoints require a valid Appwrite session JWT, completed profile onboarding, and owned resource IDs. The browser normally uses the authenticated `/api/backend` proxy, which mints and forwards the JWT server-side. Direct clients send `Authorization: Bearer <JWT>` to FastAPI.
+Workspace endpoints require a valid Appwrite session JWT, completed profile onboarding, and owned resource IDs. The browser normally uses the authenticated `/api/backend` proxy, which mints and forwards the JWT server-side. Direct clients send `Authorization: Bearer <JWT>` to FastAPI. The [direct PDF upload](v2-contracts.md#direct-pdf-uploads) uses a scoped ticket for its multipart step.
 
 | Endpoint | Purpose |
 | --- | --- |
 | `GET/PATCH /me` | Read or complete the application profile |
 | `GET/POST /projects` | List or create projects |
 | `GET/PATCH/DELETE /projects/{projectId}` | Read, rename, or delete an owned project |
+| `POST /projects/{projectId}/uploads/ticket` | Authorize an upload request UUID for five minutes |
+| `POST /projects/{projectId}/uploads` | Send the multipart PDF with the signed ticket and matching UUID |
 | `GET/POST /projects/{projectId}/documents` | List documents or upload a multipart `file`; upload returns `202 {document, job}` |
 | `GET /projects/{projectId}/documents/{documentId}/file` | Read an owned PDF, including byte-range requests |
 | `GET /jobs/{jobId}` | Read durable processing status |

@@ -14,6 +14,7 @@ from app.api.documents import router as documents_router
 from app.api.messages import router as messages_router
 from app.api.notes import router as notes_router
 from app.api.projects import router as projects_router
+from app.api.uploads import router as uploads_router
 from app.api.users import router as users_router
 
 app = FastAPI(title="DocuMind Backend", version="2.0.0")
@@ -40,6 +41,7 @@ app.add_middleware(
 app.include_router(users_router)
 app.include_router(projects_router)
 app.include_router(documents_router)
+app.include_router(uploads_router)
 app.include_router(conversations_router)
 app.include_router(messages_router)
 app.include_router(notes_router)

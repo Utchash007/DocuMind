@@ -1,6 +1,6 @@
 # Backend Python reference
 
-**58 Python files · 414 explicitly defined functions and methods.** This reference mirrors `Backend/`, including private helpers, nested functions, properties, protocol declarations, package initializers, and Alembic revisions.
+**59 Python files · 418 explicitly defined functions and methods.** This reference mirrors `Backend/`, including private helpers, nested functions, properties, protocol declarations, package initializers, and Alembic revisions.
 
 For example, `Backend/app/rag/generation.py` is documented in [app/rag/generation.md](app/rag/generation.md).
 
@@ -21,7 +21,7 @@ Line numbers refer to the source linked from each page. Update the matching page
 | Startup/configuration | [main](app/main.md), [config](app/config.md), [limits](app/limits.md) | Register routers, load shell-first settings, declare liveness and public PDF budgets |
 | Authentication | [principal](app/auth/principal.md), [user repository](app/repositories/users.md) | Verify Appwrite JWTs and resolve internal account identity/onboarding |
 | Data/contracts | [models](app/db/models.md), [session](app/db/session.md), [common DTOs](app/schemas/common.md), [service protocols](app/schemas/services.md) | PostgreSQL tables, short transactions, camelCase responses, provider boundaries |
-| HTTP/resources | [projects](app/api/projects.md), [documents](app/api/documents.md), [conversations](app/api/conversations.md), [messages](app/api/messages.md) | Owned input validation, response conversion, and transaction orchestration |
+| HTTP/resources | [projects](app/api/projects.md), [documents](app/api/documents.md), [upload tickets](app/api/uploads.md), [conversations](app/api/conversations.md), [messages](app/api/messages.md) | Owned input validation, response conversion, and transaction orchestration |
 | Saved notes | [routes](app/api/notes.md), [repository](app/repositories/notes.md), [DTOs](app/schemas/notes.md) | Account/project lists, assistant-answer snapshots, per-browser transfer, revision-checked edits/deletes |
 | Private PDFs | [storage](app/services/storage.md), [PDF extraction](app/rag/pdf.md) | Private file permissions/ranges, complete bounded parsing and page-local chunks |
 | Durable processing | [queue](app/jobs/queue.md), [processor](app/workers/processor.md), [reconciler](app/jobs/reconcile.md), [worker CLI](app/workers/pdf_worker.md) | Claims, leases, attempts, progress, publication, recovery, and cleanup |
@@ -33,6 +33,8 @@ Line numbers refer to the source linked from each page. Update the matching page
 Next.js owns email-code/session handling. It sends a session-minted Appwrite JWT to FastAPI. The principal resolver verifies that JWT, bootstraps/synchronizes the internal user in a short transaction, and returns an `AuthenticatedUser`. Workspace routes require onboarding. Resource queries constrain the internal user UUID through the project relationship; job reads use the job's immutable owner snapshot. Missing and inaccessible resources both produce 404 responses.
 
 ### PDF upload and worker processing
+
+The browser obtains a [signed ticket](app/api/uploads.md) through Next.js and sends the PDF directly to FastAPI. Both the ticket-based and JWT-based routes use the same document handler.
 
 1. The document route checks ownership and validates/stages the PDF: extension/path, magic, nonempty bytes, **25 MiB**, **200 pages**, and complete extractable text.
 2. A short transaction reserves an idempotent document and `awaiting_upload` job. Repeated keys return the same pair for matching content and conflict for different content.
@@ -105,6 +107,7 @@ Counts include explicitly defined methods, property getters, nested functions, a
 | [app/api/messages.py](app/api/messages.md) | 9 |
 | [app/api/notes.py](app/api/notes.md) | 6 |
 | [app/api/projects.py](app/api/projects.md) | 9 |
+| [app/api/uploads.py](app/api/uploads.md) | 4 |
 | [app/api/users.py](app/api/users.md) | 2 |
 | [app/auth/__init__.py](app/auth/__init__.md) | 2 |
 | [app/auth/config.py](app/auth/config.md) | 3 |

@@ -10,6 +10,7 @@ const routes = [
   { path: `${project}/notes/transfer`, methods: ["POST"] },
   { path: `${project}/notes/${id}`, methods: ["PATCH", "DELETE"] },
   { path: project, methods: ["GET", "PATCH", "DELETE"] },
+  { path: `${project}/uploads/ticket`, methods: ["POST"] },
   { path: `${project}/documents`, methods: ["GET", "POST"], list: true },
   { path: `${project}/documents/${id}`, methods: ["GET", "DELETE"] },
   { path: `${project}/documents/${id}/file`, methods: ["GET"] },

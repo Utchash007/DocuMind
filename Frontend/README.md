@@ -20,14 +20,14 @@ If `.env.local` already exists, merge the settings rather than replacing it. Con
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `BACKEND_URL` | `http://127.0.0.1:8000` | Server-only FastAPI origin used by the Next.js proxy; `CORS_ORIGIN_FROM_BACKEND` is the fallback when the frontend and API are hosted separately |
+| `BACKEND_URL` | `http://127.0.0.1:8000` | Browser-accessible FastAPI origin used for uploads and by the Next.js proxy; `CORS_ORIGIN_FROM_BACKEND` is the fallback when the frontend and API are hosted separately |
 | `NEXT_PUBLIC_API_BASE_URL` | `/api/backend` | Browser API base URL; compiled into the frontend at build time |
 | `APPWRITE_ENDPOINT` | Public fallback, then cloud endpoint | Server-side Appwrite API endpoint, including `/v1` |
 | `APPWRITE_PROJECT_ID` | Public fallback | Server Appwrite project ID, matching FastAPI |
 | `APPWRITE_API_KEY` | Unset, required | Server-only auth key for session secrets; never exposed to the browser |
 | `NEXT_PUBLIC_APPWRITE_ENDPOINT` / `NEXT_PUBLIC_APPWRITE_PROJECT_ID` | Unset | Optional public fallback settings; server-only values take precedence |
 
-The default setup sends browser requests through `/api/backend`, including multipart uploads and PDF previews. Keep Qdrant, Groq, and embedding-provider credentials in the backend's repository-root `.env`.
+The browser uses `/api/backend` for upload authorization, PDF previews and other workspace requests. It sends multipart PDF bytes directly to FastAPI. Keep Qdrant, Groq, and embedding-provider credentials in the backend's repository-root `.env`.
 
 For production:
 
@@ -40,10 +40,10 @@ npm run start
 
 1. Import the repository in Vercel and set **Root Directory** to `Frontend` (framework preset: Next.js).
 2. Add `BACKEND_URL` (the deployed FastAPI origin, or `CORS_ORIGIN_FROM_BACKEND` as its fallback), `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, and `APPWRITE_API_KEY` as server-only environment variables. Keep `NEXT_PUBLIC_API_BASE_URL=/api/backend`; add the optional `NEXT_PUBLIC_APPWRITE_*` fallbacks only if needed.
-3. Register the Vercel production hostname as an Appwrite **Web** platform and add it to the backend's `CORS_FROM_FRONTEND`. For preview deployments, register each hostname or set the backend's `CORS_FROM_FRONTEND_REGEX` (for example `^https://[a-z0-9-]+\.vercel\.app$`).
-4. Deploy, then enable **Web Analytics** in the Vercel project's Analytics tab. The tracking component is integrated in `src/app/layout.tsx` through `VercelAnalytics` and filters `/api/backend/` upload/download URLs; it is inert locally and does not change the platform's 4.5 MB function request-body cap.
+3. Register the Vercel production hostname as an Appwrite **Web** platform and set the backend variable `CORS_FROM_FRONTEND` to the exact browser origin, including `https://`. For previews, add each trusted origin or use a pattern restricted to your own deployments in `CORS_FROM_FRONTEND_REGEX`.
+4. Deploy, then enable **Web Analytics** in the Vercel project's Analytics tab. The tracking component is integrated in `src/app/layout.tsx` through `VercelAnalytics` and filters `/api/backend/` URLs. It stays inert locally.
 
-The API, PDF worker, PostgreSQL database, and Qdrant index are not hosted by this Vercel project. The repository's `Backend/scripts/start-render.sh` can run the API and worker together on one free Render web service; see [Deploy the API and worker on Render](../README.md#deploy-the-api-and-worker-on-render-free-plan). Vercel Functions cap request bodies at **4.5 MB** by default (20 MiB is an opt-in beta), so PDFs above that limit cannot pass through `/api/backend`; supporting the full 25 MiB budget requires a direct-to-backend upload flow. Chat, notes, exports, and smaller PDFs work through the proxy.
+Deploy the [FastAPI service](../README.md#deploy-the-api-and-worker-on-render-free-plan) before the frontend. Next.js returns the signed ticket and an upload URL built from `BACKEND_URL`. Use a public HTTPS origin without credentials, query parameters or fragments. HTTP is supported for loopback development. The [direct upload](../docs/v2-contracts.md#direct-pdf-uploads) keeps PDFs up to 25 MiB out of Vercel Functions and leaves the Appwrite session and JWT on the server.
 
 ### Appwrite email-code authentication
 
@@ -126,7 +126,7 @@ The checked-in shadcn components use local CSS state variants and `tw-animate-cs
 
 Next.js and `eslint-config-next` are pinned to the same version. The scoped `minimatch` override supplies the patched release for TypeScript lint tooling while preserving older consumers' APIs. Review `npm audit` findings and apply targeted dependency updates; `npm audit fix --force` can downgrade packages across major versions and break these integrations.
 
-Messages use JSON `content` and UUID `clientRequestId`, never filename selection. Cancellation resolves an optimistic request's persisted message ID, keeps new sends blocked while settling, and uses the server outcome rather than inventing cancelled state. See [the API contract](../docs/v2-contracts.md). The proxy preserves ranges/idempotency keys and buffers up to 26 MiB for 25 MiB multipart uploads.
+Messages use JSON `content` and UUID `clientRequestId`, never filename selection. Cancellation resolves an optimistic request's persisted message ID, keeps new sends blocked while settling, and uses the server outcome rather than inventing cancelled state. See [the API contract](../docs/v2-contracts.md). The proxy preserves PDF ranges and the upload ticket request’s idempotency key.
 
 ## Verification
 

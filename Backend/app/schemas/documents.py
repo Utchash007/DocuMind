@@ -49,6 +49,12 @@ class DocumentDeleteAccepted(CamelModel):
     accepted: bool = True
 
 
+class UploadTicket(CamelModel):
+    """Short-lived authorization for one project and upload request ID."""
+
+    ticket: str
+
+
 class UploadAcceptance(CamelModel):
     """``POST .../documents`` and ``POST .../documents/{id}/retry`` -> 202.
 
@@ -63,4 +69,4 @@ class UploadAcceptance(CamelModel):
     job: ProcessingJob
 
 
-__all__ = ["Document", "DocumentDeleteAccepted", "UploadAcceptance"]
+__all__ = ["Document", "DocumentDeleteAccepted", "UploadAcceptance", "UploadTicket"]

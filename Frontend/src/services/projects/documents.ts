@@ -1,6 +1,6 @@
-import { API_BASE, V2ApiError, queryString, v2Fetch, v2ResponseError } from "@/services/v2http";
+import { API_BASE, V2ApiError, newIdempotencyKey, queryString, v2Fetch, v2ResponseError } from "@/services/v2http";
 import type {
-  CursorPageParams, Document, DocumentDeleteAccepted, PaginatedResponse, UploadAcceptance,
+  CursorPageParams, Document, DocumentDeleteAccepted, PaginatedResponse, UploadAcceptance, UploadAuthorization,
 } from "@/lib/api-types";
 
 const seg = (id: string) => encodeURIComponent(id);
@@ -49,14 +49,25 @@ export interface UploadOptions {
 }
 
 /**
- * Multipart upload returning 202 {document, job}.
- * Uses XHR for upload progress and the shared v2 error parser.
- * The browser sets multipart Content-Type/boundary.
+ * Only the small ticket request goes through Next.js. XHR sends the multipart
+ * PDF straight to FastAPI and reports progress until 202 {document, job}.
  */
-export function uploadDocument(projectId: string, file: File, options: UploadOptions = {}): Promise<UploadAcceptance> {
-  const url = `${API_BASE}/projects/${seg(projectId)}/documents`;
+export async function uploadDocument(projectId: string, file: File, options: UploadOptions = {}): Promise<UploadAcceptance> {
+  if (options.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+  const validationError = validatePdfFile(file);
+  if (validationError) throw new V2ApiError(validationError, 422, "validation_error", null);
+
   const timeoutMs = options.timeoutMs ?? 180_000;
-  if (options.signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
+  const idempotencyKey = options.idempotencyKey ?? newIdempotencyKey();
+  const auth = await v2Fetch<UploadAuthorization>(
+    `/projects/${seg(projectId)}/uploads/ticket`,
+    { method: "POST", headers: { "Idempotency-Key": idempotencyKey }, signal: options.signal },
+    timeoutMs,
+  );
+  if (options.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+  if (!auth?.ticket || !auth.uploadUrl) {
+    throw new V2ApiError("Could not authorize the PDF upload. Please try again.", 502, null, null);
+  }
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     let settled = false;
@@ -68,10 +79,11 @@ export function uploadDocument(projectId: string, file: File, options: UploadOpt
       xhr.abort();
     };
 
-    xhr.open("POST", url);
-    xhr.withCredentials = true;
+    xhr.open("POST", auth.uploadUrl);
+    xhr.withCredentials = false;
     xhr.timeout = timeoutMs;
-    if (options.idempotencyKey) xhr.setRequestHeader("Idempotency-Key", options.idempotencyKey);
+    xhr.setRequestHeader("Authorization", `Upload ${auth.ticket}`);
+    xhr.setRequestHeader("Idempotency-Key", idempotencyKey);
     xhr.upload.addEventListener("progress", (event) => {
       if (event.lengthComputable) options.onProgress?.(event.loaded, event.total);
     });

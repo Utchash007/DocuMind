@@ -224,6 +224,12 @@ export interface DocumentDeleteAccepted {
   accepted: boolean;
 }
 
+/** Upload ticket plus the public FastAPI destination supplied by Next.js. */
+export interface UploadAuthorization {
+  ticket: string;
+  uploadUrl: string;
+}
+
 /**
  * 202 response for document upload and document retry.
  * Receiving it means the PDF is stored and queued — chunks are not
