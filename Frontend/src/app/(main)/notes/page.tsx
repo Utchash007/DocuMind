@@ -72,7 +72,7 @@ export default function NotesPage() {
           </section>
         ) : null}
       </main>
-      <SiteFooter />
+      <SiteFooter showFeedback={false} />
     </div>
   );
 }

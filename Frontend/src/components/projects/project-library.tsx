@@ -86,7 +86,7 @@ export function ProjectLibrary() {
             </span>
             <Select value={sort} onValueChange={setSort}>
               <SelectTrigger aria-label="Sort projects" size="sm" className="ml-auto border-border bg-card px-3 text-foreground data-[size=sm]:h-11 md:ml-0"><SelectValue /></SelectTrigger>
-              <SelectContent>
+              <SelectContent position="popper" side="bottom" align="end" sideOffset={4} className="min-w-[max(9rem,var(--radix-select-trigger-width))] data-[side=bottom]:translate-y-0 data-[side=top]:translate-y-0 [&_[data-position=popper]]:h-auto">
                 <SelectItem value="recent">Recently edited</SelectItem>
                 <SelectItem value="created">Recently created</SelectItem>
                 <SelectItem value="name">Name (ascending)</SelectItem>
