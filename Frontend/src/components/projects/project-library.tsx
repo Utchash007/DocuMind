@@ -85,8 +85,8 @@ export function ProjectLibrary() {
               {loading ? "Loading projects…" : status === "ready" ? `${projects.length}${nextCursor ? "+" : ""} ${projects.length === 1 && !nextCursor ? "project" : "projects"}` : null}
             </span>
             <Select value={sort} onValueChange={setSort}>
-              <SelectTrigger aria-label="Sort projects" size="sm" className="ml-auto border-border bg-card px-3 text-foreground data-[size=sm]:h-11 md:ml-0"><SelectValue /></SelectTrigger>
-              <SelectContent position="popper" side="bottom" align="end" sideOffset={4} className="min-w-[max(9rem,var(--radix-select-trigger-width))] data-[side=bottom]:translate-y-0 data-[side=top]:translate-y-0 [&_[data-position=popper]]:h-auto">
+              <SelectTrigger aria-label="Sort projects" size="sm" className="ml-auto w-40 border-border bg-card px-3 text-foreground data-[size=sm]:h-11 md:ml-0"><SelectValue /></SelectTrigger>
+              <SelectContent position="popper" side="bottom" align="end" sideOffset={4} className="w-(--radix-select-trigger-width) min-w-0 ring-0 inset-ring-1 inset-ring-foreground/10 data-[side=bottom]:translate-y-0 data-[side=top]:translate-y-0 [&_[data-position=popper]]:h-auto">
                 <SelectItem value="recent">Recently edited</SelectItem>
                 <SelectItem value="created">Recently created</SelectItem>
                 <SelectItem value="name">Name (ascending)</SelectItem>
